@@ -1,3 +1,3 @@
 # parametro-golfo
 
-Repositorio de la organización SpaniSLM.
+Repositorio de SpaniSLM.
