@@ -4,10 +4,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from copy import deepcopy
 from decimal import Decimal
 from pathlib import Path
 
-from comparar_rankings import inversiones, perdidas, puestos, puntuaciones
+from comparar_rankings import MANIFIESTO, inversiones, leer_resultado, perdidas, puestos
 
 SCRIPT = Path(__file__).with_name("comparar_rankings.py")
 
@@ -17,13 +18,32 @@ class CompararTest(unittest.TestCase):
         carpeta = tempfile.TemporaryDirectory()
         self.addCleanup(carpeta.cleanup)
         self.ruta = Path(carpeta.name)
+        self.examen = json.loads(MANIFIESTO.read_text(encoding="utf-8"))
+        self.datos = {
+            "config": {"model_args": {"prefix_token_id": 1}},
+            "results": {},
+            "versions": {},
+            "n-samples": {},
+        }
+        for idioma, total in {"es": 159, "ca": 117, "gl": 138, "eu": 186}.items():
+            tarea = f"spanislm_bpb_{idioma}"
+            self.datos["versions"][tarea] = 1.2
+            self.datos["n-samples"][tarea] = {"original": total, "effective": total}
+            self.datos["results"][tarea] = {"bits_per_byte,none": 1}
 
-    def resultado(self, nombre, es, ca=1, **extra):
+    def guardar(self, nombre, datos):
         ruta = self.ruta / nombre
-        resultados = {f"spanislm_bpb_{l}": {"bits_per_byte,none": v}
-                      for l, v in zip(("es", "ca", "gl", "eu"), (es, ca, 1, 1))}
-        ruta.write_text(json.dumps({"results": resultados, **extra}), encoding="utf-8")
+        ruta.write_text(json.dumps(datos), encoding="utf-8")
         return ruta
+
+    def resultado(self, nombre, es, ca=1):
+        datos = deepcopy(self.datos)
+        datos["results"]["spanislm_bpb_es"]["bits_per_byte,none"] = es
+        datos["results"]["spanislm_bpb_ca"]["bits_per_byte,none"] = ca
+        return self.guardar(nombre, datos)
+
+    def leer(self):
+        return leer_resultado(self.guardar("prueba.json", self.datos), self.examen)
 
     def ejecutar(self, *args):
         return subprocess.run([sys.executable, SCRIPT, *args], text=True, capture_output=True)
@@ -57,24 +77,64 @@ class CompararTest(unittest.TestCase):
         self.assertEqual(perdidas(mini, golfo), {"a": 1, "b": 0})
         self.assertEqual(perdidas(golfo, mini), {"b": 0, "c": mini["c"] - 1})
 
-    def test_pesos(self):
-        self.assertEqual(puntuaciones(self.resultado("a", 1.1))["global"], Decimal("1.04"))
-        self.assertEqual(puntuaciones(self.resultado("b", 1, 1.2))["global"], Decimal("1.04"))
+    def test_referencia_con_prefijo_en_texto(self):
+        self.datos["config"]["model_args"] = "pretrained=modelo,prefix_token_id=1,dtype=auto"
+        valores = (1.0491, 1.1735, 1.2297, 1.3424)
+        for resultado, valor in zip(self.datos["results"].values(), valores, strict=True):
+            resultado["bits_per_byte,none"] = valor
+        self.assertEqual(self.leer()["global"], Decimal("1.16876"))
 
-    def test_resultados_invalidos(self):
-        for valor in [None, -1, True, float("nan"), float("inf")]:
-            with self.subTest(valor=valor), self.assertRaises(ValueError):
-                puntuaciones(self.resultado("mal", valor))
-        with self.assertRaises(ValueError):
-            puntuaciones(self.resultado("parcial", 1, config={"limit": 5}))
-        muestras = {"spanislm_bpb_es": {"effective": 158}}
-        with self.assertRaises(ValueError):
-            puntuaciones(self.resultado("incompleto", 1, **{"n-samples": muestras}))
+    def test_prefijo_invalido_o_ambiguo(self):
+        for argumento in (None, {}, {"prefix_token_id": True}, {"prefix_token_id": 1.0},
+                          "prefix_token_id=0", "pretrained=prefix_token_id=1",
+                          "prefix_token_id=1,prefix_token_id=0"):
+            self.datos["config"]["model_args"] = argumento
+            with self.subTest(argumento=argumento), self.assertRaisesRegex(ValueError, "prefix"):
+                self.leer()
+
+    def test_version_distinta(self):
+        self.datos["versions"]["spanislm_bpb_gl"] = "1.1"
+        with self.assertRaisesRegex(ValueError, "spanislm_bpb_gl"):
+            self.leer()
+
+    def test_recuentos_incorrectos(self):
+        for campo in ("original", "effective"):
+            with self.subTest(campo=campo), self.assertRaisesRegex(ValueError, "spanislm_bpb_ca"):
+                self.datos["n-samples"]["spanislm_bpb_ca"][campo] = 116
+                self.leer()
+            self.datos["n-samples"]["spanislm_bpb_ca"][campo] = 117
+
+    def test_resultado_incompleto(self):
+        for campo in ("config", "versions", "n-samples", "results"):
+            valor = self.datos.pop(campo)
+            with self.subTest(campo=campo), self.assertRaisesRegex(ValueError, campo):
+                self.leer()
+            self.datos[campo] = valor
+
+    def test_evaluacion_parcial(self):
+        self.datos["config"]["limit"] = 5
+        with self.assertRaisesRegex(ValueError, "--limit"):
+            self.leer()
+
+    def test_bpb_invalido(self):
+        for valor in [None, -1, True, "1.0", float("nan"), float("inf")]:
+            self.datos["results"]["spanislm_bpb_eu"]["bits_per_byte,none"] = valor
+            with self.subTest(valor=valor), self.assertRaisesRegex(ValueError, "BPB"):
+                self.leer()
 
     def test_errores_sin_tabla_parcial(self):
         a, b = self.resultado("a", 1), self.resultado("b", 2)
-        for extra in [[], ["--par", "A", b, a], ["--par", "B", a, b],
-                      ["--par", "B", self.ruta / "ausente", b]]:
+        c = self.resultado("c", 1)
+        self.datos.pop("versions")
+        invalido = self.guardar("invalido", self.datos)
+        casos = [
+            [],
+            ["--par", "A", b, a],
+            ["--par", "B", a, b],
+            ["--par", "B", c, invalido],
+            ["--par", "B", self.ruta / "ausente", b],
+        ]
+        for extra in casos:
             with self.subTest(extra=extra):
                 r = self.ejecutar("--par", "A", a, b, *extra)
                 self.assertEqual(r.returncode, 2)
