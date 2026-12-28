@@ -40,7 +40,7 @@ Sirve con 1, 2, 4 u 8 GPUs. Si falta memoria, baja `--microbatch` (16 por defect
 
 La ruta por defecto separa etapa, variante y semilla. `--variante` identifica el experimento, sin modificar la arquitectura. Por ejemplo, `--variante prueba --semilla 102 --pasos 40` guarda la prueba corta en `resultados/baseline/minigolfo/prueba-s102-p40/`. Con `--salida` eliges la carpeta exacta.
 
-Para reanudar, repite el comando original. Si cambia la configuración (incluidos el código de `model.py`, el número de GPUs o el microbatch), usa una carpeta nueva. Si tienes un `resume.pt` antiguo sin configuración, conserva la versión del entrenador con la que se creó para reanudarlo.
+Para reanudar, usa el código y el comando originales. El entrenador comprueba la configuración (incluidos el número de GPUs y el microbatch) y las huellas del código de `model.py`, del calendario de aprendizaje (`lr_at`) y del optimizador (`build_optimizer`). Si cambia alguna, usa una carpeta nueva. Para continuar un `resume.pt` antiguo sin configuración o sin estas huellas, usa la versión del entrenador que lo creó.
 
 En cada carpeta quedan estas salidas.
 

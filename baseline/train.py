@@ -12,6 +12,7 @@ los datos, el orden y el presupuesto.
 import argparse
 import contextlib
 import hashlib
+import inspect
 import json
 import math
 import os
@@ -55,6 +56,13 @@ def lr_at(step, total):
         return LR * (step + 1) / warm
     t = (step - warm) / max(total - warm - 1, 1)
     return LR * (FLOOR + (1 - FLOOR) * 0.5 * (1 + math.cos(math.pi * min(t, 1))))
+
+
+def build_optimizer(net):
+    decay = [p for p in net.parameters() if p.dim() >= 2]
+    rest = [p for p in net.parameters() if p.dim() < 2]
+    return torch.optim.AdamW([{"params": decay, "weight_decay": WEIGHT_DECAY}, {"params": rest, "weight_decay": 0.0}],
+                             lr=LR, betas=BETAS, fused=True)
 
 
 def save_hf(net, out):
@@ -110,6 +118,11 @@ def parse_args(argv=None):
     return args
 
 
+def function_hash(fn):
+    """Detecta cambios de implementación aunque los hiperparámetros sigan iguales."""
+    return hashlib.sha256(inspect.getsource(fn).encode("utf-8")).hexdigest()
+
+
 def run_config(args, world):
     """Identifica la receta incluso si dos variantes tienen pesos de las mismas dimensiones."""
     model_source = (ROOT / "baseline" / "model.py").read_text(encoding="utf-8")
@@ -117,6 +130,7 @@ def run_config(args, world):
         "etapa": args.etapa, "variante": args.variante, "semilla": args.semilla, "pasos": args.pasos,
         "dataset": DATASET, "revision": REVISION, "modelo": MODEL.copy(),
         "modelo_sha256": hashlib.sha256(model_source.encode("utf-8")).hexdigest(),
+        "calendario_sha256": function_hash(lr_at), "optimizador_sha256": function_hash(build_optimizer),
         "vocab": VOCAB, "contexto": CTX, "lote": BATCH, "microbatch": args.microbatch,
         "gpus": world, "compile": not args.no_compile, "lr": LR, "betas": BETAS,
         "weight_decay": WEIGHT_DECAY, "clip": CLIP, "warmup": WARMUP, "floor": FLOOR,
@@ -135,7 +149,7 @@ def load_resume(path, config, total):
     if state.get("total") != total:
         changed.append("total")
     if changed:
-        raise ValueError(f"{path} incompatible ({', '.join(changed)}). Repite el comando original o usa otra --salida.")
+        raise ValueError(f"{path} incompatible ({', '.join(changed)}). Usa el código y el comando originales u otra --salida.")
     return state
 
 
@@ -162,10 +176,7 @@ def main():
     forward = ddp or net
     if not args.no_compile:
         forward = torch.compile(forward)
-    decay = [p for p in net.parameters() if p.dim() >= 2]
-    rest = [p for p in net.parameters() if p.dim() < 2]
-    opt = torch.optim.AdamW([{"params": decay, "weight_decay": WEIGHT_DECAY}, {"params": rest, "weight_decay": 0.0}],
-                            lr=LR, betas=BETAS, fused=True)
+    opt = build_optimizer(net)
 
     if main_rank:
         out.mkdir(parents=True, exist_ok=True)

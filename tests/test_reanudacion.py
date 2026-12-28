@@ -32,7 +32,7 @@ class Reanudacion(unittest.TestCase):
     def test_misma_configuracion(self):
         self.assertIsNone(train.load_resume(self.path, self.config, 40))
         torch.save(self.state, self.path)
-        restored = train.load_resume(self.path, self.config, 40)
+        restored = train.load_resume(self.path, train.run_config(train.parse_args(self.args), 1), 40)
         self.assertEqual(restored["step"], 10)
         self.assertEqual(restored["opt"], self.state["opt"])
         torch.testing.assert_close(restored["model"]["peso"], self.state["model"]["peso"])
@@ -52,6 +52,28 @@ class Reanudacion(unittest.TestCase):
                 train.load_resume(self.path, {**self.config, key: value}, 40)
         with self.assertRaisesRegex(ValueError, "total"):
             train.load_resume(self.path, self.config, 41)
+
+    def test_cambio_de_calendario_u_optimizador_con_los_mismos_parametros(self):
+        def linear_lr(step, total):
+            return train.LR * (1 - step / total)
+
+        def build_sgd(net):
+            return torch.optim.SGD(net.parameters(), lr=train.LR)
+
+        torch.save(self.state, self.path)
+        for name, replacement, field in (("lr_at", linear_lr, "calendario_sha256"),
+                                         ("build_optimizer", build_sgd, "optimizador_sha256")):
+            with self.subTest(name=name), patch.object(train, name, replacement):
+                config = train.run_config(train.parse_args(self.args), 1)
+                with self.assertRaisesRegex(ValueError, field):
+                    train.load_resume(self.path, config, 40)
+
+    def test_estado_anterior_sin_huellas_del_entrenador(self):
+        old = self.config.copy()
+        del old["calendario_sha256"], old["optimizador_sha256"]
+        torch.save({**self.state, "config": old}, self.path)
+        with self.assertRaisesRegex(ValueError, "calendario_sha256, optimizador_sha256"):
+            train.load_resume(self.path, self.config, 40)
 
     def test_estado_antiguo_sin_configuracion(self):
         del self.state["config"]
