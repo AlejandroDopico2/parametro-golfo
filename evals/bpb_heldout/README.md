@@ -47,7 +47,7 @@ lm_eval --model hf --model_args pretrained=RUTA_DEL_MODELO \
   --batch_size auto --output_path resultados_bpb
 ```
 
-El grupo `spanislm_bpb_heldout` lanza las cuatro lenguas (`spanislm_bpb_es`, `spanislm_bpb_ca`, `spanislm_bpb_gl`, `spanislm_bpb_eu`). Los pesos para combinarlas no están aquí, van en la configuración de la competición.
+El grupo `spanislm_bpb_heldout` lanza las cuatro lenguas (`spanislm_bpb_es`, `spanislm_bpb_ca`, `spanislm_bpb_gl`, `spanislm_bpb_eu`). Los pesos para combinarlas no están aquí, están en el [README principal](../../README.md).
 
 ## Repetir la comprobación de contaminación
 
