@@ -104,7 +104,9 @@ Con el entorno de [Empezar](#empezar), este comando descarga los datos y entrena
 torchrun --nproc_per_node=4 baseline/train.py
 ```
 
-El detalle de la arquitectura y del entrenamiento está en [baseline/](baseline/README.md). ### Puntuación a mejorar
+El detalle de la arquitectura y del entrenamiento está en [baseline/](baseline/README.md).
+
+### Puntuación a mejorar
 
 El minigolfo de referencia queda en **1,1688 de BPB ponderado**. Estos son sus cinco checkpoints, con una sola semilla.
 
