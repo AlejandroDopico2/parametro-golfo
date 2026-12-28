@@ -21,6 +21,8 @@ python evals/bpb_heldout/tools/verify_bpb_heldout.py
 
 El primero debe imprimir `Tokenizador verificado` y el segundo `RESULTADO: ok`.
 
+Para comprobar la evaluación y la reanudación sin GPU ni descarga de datos, ejecuta `python -m unittest discover -s tests -v`.
+
 ## Datos
 
 El examen de BPB está en `evals/bpb_heldout/data/` y no necesita preparación. No se puede usar para entrenar.
@@ -40,11 +42,11 @@ Para el golfo, cambia el patrón por `'data/*'`. Cada fila tiene 1.001 tokens. L
 ## Entrenar el baseline
 
 ```bash
-torchrun --nproc_per_node=4 baseline/train.py                  # minigolfo
-torchrun --nproc_per_node=4 baseline/train.py --etapa golfo
+torchrun --nproc_per_node=4 baseline/train.py                # resultados/baseline/minigolfo/base-s101/
+torchrun --nproc_per_node=4 baseline/train.py --etapa golfo  # resultados/baseline/golfo/base-s101/
 ```
 
-El script descarga el dataset por sí mismo, así que la descarga manual de arriba no hace falta para entrenar el baseline. Para comprobar que funciona sin entrenar entero, usa `--pasos 40 --salida resultados/prueba`. La [guía del baseline](baseline/README.md) explica las salidas.
+El script descarga el dataset por sí mismo. Para una prueba corta, añade `--pasos 40`. La ruta por defecto separa etapa, variante, semilla y pruebas cortas. Para reanudar, repite el comando original. La [guía del baseline](baseline/README.md#ejecutar) explica cómo usar `--variante`, `--semilla` y `--salida`.
 
 La referencia del minigolfo es 1,1688 de BPB ponderado, con los detalles en la [guía del baseline](baseline/README.md). El golfo todavía no tiene puntuación de referencia, así que no la inventes.
 

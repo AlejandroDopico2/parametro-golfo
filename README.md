@@ -104,7 +104,7 @@ Con el entorno de [Empezar](#empezar), este comando descarga los datos y entrena
 torchrun --nproc_per_node=4 baseline/train.py
 ```
 
-El detalle de la arquitectura y del entrenamiento está en [baseline/](baseline/README.md).
+El minigolfo guarda sus resultados en `resultados/baseline/minigolfo/base-s101/`. Con `--etapa golfo` se guardan en `resultados/baseline/golfo/base-s101/`. La [guía del baseline](baseline/README.md#ejecutar) explica cómo separar variantes y semillas y reanudar una ejecución.
 
 ### Puntuación a mejorar
 
