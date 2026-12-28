@@ -6,9 +6,8 @@ Para cada documento del held-out calcula la fraccion de sus 13-gramas de palabra
 fraccion > 0.01. No elimina nada. Memoria acotada: lee el corpus por lotes y solo guarda los
 13-gramas del held-out.
 
-Es la misma comprobacion que se hizo sobre v1 contra un corpus de entrenamiento en espanol
-que tengo en local (informe en data/contaminacion_corpus_local_v1.json), y sirve para
-repetirla contra el corpus del minigolfo cuando este cerrado.
+Es una comprobacion de texto por lengua. El informe en data/contaminacion_corpus_local_v1.json
+corresponde a una revision anterior. Los bloques tokenizados publicados no contienen texto.
 
 Corpus admitido, por lengua:
   --corpus DIR --layout reserva   DIR/{wiki,web}-{lang}-train/parte-*.parquet (columna "text")
@@ -45,16 +44,21 @@ def iter_texts(fp: Path):
     if name.endswith(".parquet"):
         import pyarrow.parquet as pq
         pf = pq.ParquetFile(fp)
+        if "text" not in pf.schema_arrow.names:
+            raise ValueError(f"{fp}: falta la columna 'text'. Se necesita texto sin tokenizar.")
         for batch in pf.iter_batches(batch_size=2000, columns=["text"]):
             yield from batch.column(0).to_pylist()
         return
     opener = gzip.open if name.endswith(".gz") else open
     with opener(fp, "rt", encoding="utf-8") as f:
         if ".jsonl" in name:
-            for line in f:
+            for number, line in enumerate(f, 1):
                 if line.strip():
                     d = json.loads(line)
-                    yield d.get("text") or d.get("content")
+                    if not isinstance(d, dict) or not ("text" in d or "content" in d):
+                        raise ValueError(f"{fp}, línea {number}: se esperaba un objeto con 'text' o 'content'.")
+                    text = d.get("text")
+                    yield d.get("content") if text is None or text == "" else text
         else:
             # texto plano: un documento por linea
             for line in f:
@@ -65,7 +69,11 @@ def scan(files, index, seen):
     ndocs = 0
     for fp in files:
         for text in iter_texts(fp):
-            if not text:
+            if text is None:
+                continue
+            if not isinstance(text, str):
+                raise ValueError(f"{fp}: el contenido del documento debe ser texto.")
+            if not text.strip():
                 continue
             ndocs += 1
             w = TOK.findall(unicodedata.normalize("NFC", text).casefold())
@@ -99,6 +107,10 @@ def main():
     corpus = Path(args.corpus)
     held = Path(args.heldout)
     out = Path(args.out) if args.out else held / "contamination_check.json"
+    sources = {lang: corpus_files(corpus, args.layout, lang) for lang in LANGS}
+    missing = [lang for lang, groups in sources.items() if not any(groups.values())]
+    if missing:
+        ap.error(f"Faltan ficheros de texto para {', '.join(missing)} en {corpus} (layout {args.layout}).")
 
     result = {
         "heldout": held.name,
@@ -106,7 +118,7 @@ def main():
         "layout": args.layout,
         "method": f"fraccion de {N}-gramas de palabras distintos del documento presentes en el corpus",
         "threshold": THR,
-        "note": "Comprobacion orientativa; hay que repetirla contra el corpus del minigolfo cuando este cerrado.",
+        "note": "Comprobación de texto por lengua. No verifica los bloques tokenizados.",
         "languages": {},
     }
     for lang in LANGS:
@@ -116,13 +128,16 @@ def main():
         index = set().union(*dg)
         per_source = {}
         seen_by_source = {}
-        for src, files in corpus_files(corpus, args.layout, lang).items():
+        for src, files in sources[lang].items():
             seen = set()
-            nd = scan(files, index, seen) if files else 0
+            try:
+                nd = scan(files, index, seen)
+            except (OSError, EOFError, ValueError) as exc:
+                ap.error(f"{lang}/{src}: no se pudo leer el corpus. {exc}")
             seen_by_source[src] = seen
             per_source[src] = {"files": len(files), "corpus_docs": nd}
-        if not any(v["files"] for v in per_source.values()):
-            print(f"AVISO {lang}: no encuentro ficheros del corpus para esta lengua", flush=True)
+        if not any(v["corpus_docs"] for v in per_source.values()):
+            ap.error(f"{lang}: no se encontró ningún documento de texto no vacío en {corpus}.")
         both = set().union(*seen_by_source.values()) if seen_by_source else set()
         rows = []
         for d, g in zip(docs, dg):

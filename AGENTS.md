@@ -61,7 +61,7 @@ lm_eval --model hf --model_args pretrained=RUTA_DEL_MODELO,prefix_token_id=1 \
 python evals/bpb_heldout/tools/bpb_ponderado.py resultados/NOMBRE
 ```
 
-Para probar que todo carga, añade `--limit 2` al primer comando y usa otra carpeta de salida. Una prueba parcial no es una puntuación y `bpb_ponderado.py` la rechaza.
+Usa una carpeta de salida nueva por checkpoint. Para probar que todo carga, añade `--limit 2` al primer comando y usa otra carpeta de salida. El agregador rechaza las ejecuciones con `--limit` y los subconjuntos de `--samples` con recuentos incompletos.
 
 lm-eval parte los documentos largos en ventanas sin solape del tamaño de `max_position_embeddings`.
 

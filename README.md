@@ -79,7 +79,7 @@ lm_eval --model hf --model_args pretrained=RUTA_DEL_MODELO,prefix_token_id=1 \
 python evals/bpb_heldout/tools/bpb_ponderado.py resultados/NOMBRE
 ```
 
-`prefix_token_id` es el token que el modelo vio delante de cada documento al entrenar. En este dataset cada documento termina en `<eos>` y `<bos>` no aparece, así que es 1. Las verificaciones y el resto de detalles están en [AGENTS.md](AGENTS.md).
+`prefix_token_id` es el token que el modelo vio delante de cada documento al entrenar. En este dataset cada documento termina en `<eos>` y `<bos>` no aparece, así que es 1. Usa una carpeta nueva por checkpoint. Las verificaciones y el resto de detalles están en [AGENTS.md](AGENTS.md).
 
 ### El examen
 
@@ -125,7 +125,7 @@ El minigolfo de referencia queda en **1,1688 de BPB ponderado**. Estos son sus c
 - [x] [Puntuación de referencia del minigolfo](#puntuación-a-mejorar), con su configuración
 - [ ] Puntuación de referencia del golfo
 - [ ] Pesos de los checkpoints de referencia
-- [x] Control de 13-gramas (ninguno de los 2.000.000 de bloques comparte alguno con el examen)
+- [x] [Filtrado de documentos por 13-gramas antes de construir los bloques](evals/bpb_heldout/README.md#repetir-la-comprobación-de-contaminación)
 - [ ] URL de cada artículo de Wikipedia del examen, para la atribución
 - [ ] Forma de contar los FLOPs en arquitecturas que no sean un Transformer denso
 
