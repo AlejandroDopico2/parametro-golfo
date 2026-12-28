@@ -10,13 +10,13 @@ Castellano · Català · Galego · Euskara
 [![Examen BPB v1.2](https://img.shields.io/badge/examen_BPB-v1.2-informational)](evals/bpb_heldout/README.md)
 ![Estado: en preparación](https://img.shields.io/badge/estado-en_preparaci%C3%B3n-yellow)
 
-[Reglas](#reglas) · [Empezar](#empezar) · [Baseline](#baseline) · [Pendiente](#pendiente) · [Contribuir](#licencia-y-contribuciones)
+[Reglas](#reglas) · [Datos](#datos) · [Empezar](#empezar) · [Baseline](#baseline) · [Pendiente](#pendiente) · [Contribuir](#licencia-y-contribuciones)
 
 </div>
 
 If you are an AI agent, read [AGENTS.md](AGENTS.md) first.
 
-Parámetro golfo es un proyecto abierto de SpaniSLM para comparar arquitecturas de modelos de lenguaje pequeños en igualdad de condiciones. El tokenizador y el examen ya están disponibles, y el resto está en [pendiente](#pendiente).
+Parámetro golfo es un proyecto abierto de SpaniSLM para comparar arquitecturas de modelos de lenguaje pequeños en igualdad de condiciones. Los datos, el tokenizador y el examen ya están disponibles, y el resto está en [pendiente](#pendiente).
 
 ## Reglas
 
@@ -35,11 +35,33 @@ BPB ponderado = 0,40 × ES + 0,20 × CA + 0,20 × GL + 0,20 × EU
 ```
 
 - **El límite es el cómputo.** Los 100 M son orientativos. Un Transformer denso se aproxima por 6 × N × D (parámetros por tokens). Otras arquitecturas documentan las operaciones ejecutadas, incluidas las repeticiones de bloques y los expertos activos. No hay descuentos por cuantización.
-- **Datos comunes.** Todos usan el mismo tokenizador y el mismo orden de datos, y cada ejecución consume el prefijo que corresponda a su presupuesto.
+- **Datos comunes.** Todos entrenan con el [mismo dataset](#datos), en el mismo orden y con el mismo tokenizador, y cada ejecución consume el prefijo que corresponda a su presupuesto.
 - **Checkpoints** al 10, 25, 50, 75 y 100 % del cómputo, con el BPB de cada lengua. El agregado sale de `bits_per_byte`, sin volver a ponderar por bytes.
 - **COPA e IberoBench** no entran en la métrica principal. Si se ejecutan, van en zero-shot sobre el checkpoint final y se publican la semilla, las tareas, las plantillas y la versión.
 
 Cada ejecución entrega código, configuración, semilla, checkpoints, parámetros totales y activos, tokens, FLOPs, tokens por segundo, horas de GPU, VRAM máxima y evolución del BPB. Las mejores propuestas se repiten con tres semillas.
+
+## Datos
+
+Se entrena con [**rubenfb23/parametro-golfo-train**](https://huggingface.co/datasets/rubenfb23/parametro-golfo-train), que ya viene tokenizado y en orden. Cada fila es un bloque de 1.001 tokens. El minigolfo son las primeras 500.000 filas y el golfo las 2.000.000, siempre sin barajar. Fija la revisión para que todos usen exactamente los mismos datos.
+
+```python
+from datasets import load_dataset
+
+ds = load_dataset("rubenfb23/parametro-golfo-train", split="train", streaming=True,
+                  revision="afaac338583a34e7437504a26f2bfb12f7424285")
+for fila in ds.take(500_000):  # minigolfo; sin take para el golfo
+    x, y = fila["tokens"][:-1], fila["tokens"][1:]
+```
+
+| Lengua | Cuota | Minigolfo | Golfo |
+|---|:---:|:---:|:---:|
+| Castellano | 70 % | 350 M | 1.400 M |
+| Catalán | 10 % | 50 M | 200 M |
+| Gallego | 10 % | 50 M | 200 M |
+| Euskera | 10 % | 50 M | 200 M |
+
+En cada lengua, el 80 % es [FineWeb-2](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2) y el 20 % [FineWiki](https://huggingface.co/datasets/HuggingFaceFW/finewiki). No hay inglés, código, SFT ni matemáticas especializadas. El reparto de entrenamiento (70/10/10/10) es distinto de los pesos de evaluación (40/20/20/20).
 
 ## Empezar
 
@@ -57,7 +79,7 @@ lm_eval --model hf --model_args pretrained=RUTA_DEL_MODELO,prefix_token_id=1 \
 python evals/bpb_heldout/tools/bpb_ponderado.py resultados/NOMBRE
 ```
 
-`prefix_token_id` es el token que el modelo vio delante de cada documento al entrenar, y en el baseline es `<eos>` (1). Las verificaciones y el resto de detalles están en [AGENTS.md](AGENTS.md).
+`prefix_token_id` es el token que el modelo vio delante de cada documento al entrenar. En este dataset cada documento termina en `<eos>` y `<bos>` no aparece, así que es 1. Las verificaciones y el resto de detalles están en [AGENTS.md](AGENTS.md).
 
 ### El examen
 
@@ -71,21 +93,12 @@ Estos valores describen el modelo de referencia. Las propuestas pueden usar otra
 - **Entrenamiento.** AdamW con warmup y decaimiento coseno, en BF16.
 - **Tokenizador.** BPE ByteLevel de 16.384 entradas. El texto entra en NFC, `<bos>` es 0 y `<eos>` es 1, se añaden de forma explícita y no hay token de padding.
 
-| Lengua | Cuota | Minigolfo | Golfo |
-|---|:---:|:---:|:---:|
-| Castellano | 70 % | 350 M | 1.400 M |
-| Catalán | 10 % | 50 M | 200 M |
-| Gallego | 10 % | 50 M | 200 M |
-| Euskera | 10 % | 50 M | 200 M |
-
-En cada lengua, el 80 % es [FineWeb-2](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2) (`spa_Latn`, `cat_Latn`, `glg_Latn`, `eus_Latn`) y el 20 % [FineWiki](https://huggingface.co/datasets/HuggingFaceFW/finewiki) (`es`, `ca`, `gl`, `eu`). No hay inglés, código, SFT ni matemáticas especializadas. El reparto de entrenamiento (70/10/10/10) es distinto de los pesos de evaluación (40/20/20/20).
-
 ## Pendiente
 
-- [ ] Corpus ordenado, o la receta determinista que lo genera
+- [x] [Corpus ordenado](https://huggingface.co/datasets/rubenfb23/parametro-golfo-train), con el script que lo genera
 - [ ] Entrenamiento ejecutable
 - [ ] Puntuación de referencia, con su checkpoint y su configuración
-- [ ] Control de 13-gramas contra el corpus final (contra un corpus local de 932.272 documentos, 35 de los 600 del examen superan el 1 % y uno el 10 %)
+- [x] Control de 13-gramas (ninguno de los 2.000.000 de bloques comparte alguno con el examen)
 - [ ] URL de cada artículo de Wikipedia del examen, para la atribución
 - [ ] Forma de contar los FLOPs en arquitecturas que no sean un Transformer denso
 

@@ -25,13 +25,25 @@ El primero debe imprimir `Tokenizador verificado` y el segundo `RESULTADO: ok`.
 
 El examen de BPB está en `evals/bpb_heldout/data/` y no necesita preparación. No se puede usar para entrenar.
 
-Todavía no hay en este repositorio ni un corpus de entrenamiento ordenado ni el código que lo genera o entrena el baseline. No inventes esos comandos ni des una puntuación oficial.
+Se entrena solo con [rubenfb23/parametro-golfo-train](https://huggingface.co/datasets/rubenfb23/parametro-golfo-train) en la revisión `afaac338583a34e7437504a26f2bfb12f7424285`. No lo sustituyas por otros datos ni lo barajes. El minigolfo son las primeras 500.000 filas, que están en el primer fichero, y el golfo son las 2.000.000.
+
+Para descargar el minigolfo (unos 830 MB):
+
+```bash
+hf download rubenfb23/parametro-golfo-train --repo-type dataset \
+  --revision afaac338583a34e7437504a26f2bfb12f7424285 \
+  --include 'data/train-00000-*' --local-dir datos
+```
+
+Para el golfo, cambia el patrón por `'data/*'`. Cada fila tiene 1.001 tokens. La entrada son los 1.000 primeros y el objetivo los 1.000 últimos.
+
+Todavía no hay en este repositorio código que entrene el baseline. No inventes ese comando ni des una puntuación oficial.
 
 ## Evaluar un checkpoint
 
 El checkpoint tiene que ser un modelo causal de Hugging Face guardado junto con el tokenizador oficial.
 
-`prefix_token_id` es el token que precede a cada documento y debe ser el que el modelo vio en su entrenamiento. El baseline termina cada documento en `<eos>` y no usa `<bos>`, así que le corresponde `prefix_token_id=1`. Sin ese argumento lm-eval antepone `<bos>`.
+`prefix_token_id` es el token que precede a cada documento y debe ser el que el modelo vio en su entrenamiento. El dataset termina cada documento en `<eos>` y no usa `<bos>`, así que le corresponde `prefix_token_id=1`. Sin ese argumento lm-eval antepone `<bos>`.
 
 ```bash
 lm_eval --model hf --model_args pretrained=RUTA_DEL_MODELO,prefix_token_id=1 \
