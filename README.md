@@ -104,13 +104,25 @@ Con el entorno de [Empezar](#empezar), este comando descarga los datos y entrena
 torchrun --nproc_per_node=4 baseline/train.py
 ```
 
-El detalle de la arquitectura y del entrenamiento está en [baseline/](baseline/README.md). La puntuación de referencia se publicará cuando termine el entrenamiento en curso.
+El detalle de la arquitectura y del entrenamiento está en [baseline/](baseline/README.md). ### Puntuación a mejorar
+
+El minigolfo de referencia queda en **1,1688 de BPB ponderado**. Estos son sus cinco checkpoints, con una sola semilla.
+
+| Tokens | ES | CA | GL | EU | Ponderado |
+|---:|:---:|:---:|:---:|:---:|:---:|
+| 50 M | 1,6533 | 1,8592 | 1,9561 | 2,1495 | 1,8543 |
+| 125 M | 1,2605 | 1,4199 | 1,4866 | 1,6364 | 1,4128 |
+| 250 M | 1,1342 | 1,2703 | 1,3304 | 1,4559 | 1,2650 |
+| 375 M | 1,0736 | 1,2014 | 1,2596 | 1,3797 | 1,1976 |
+| **500 M** | **1,0491** | **1,1735** | **1,2297** | **1,3424** | **1,1688** |
 
 ## Pendiente
 
 - [x] [Corpus ordenado](https://huggingface.co/datasets/rubenfb23/parametro-golfo-train), con el script que lo genera
 - [x] [Entrenamiento ejecutable](baseline/README.md)
-- [ ] Puntuación de referencia, con su checkpoint y su configuración
+- [x] [Puntuación de referencia del minigolfo](#puntuación-a-mejorar), con su configuración
+- [ ] Puntuación de referencia del golfo
+- [ ] Pesos de los checkpoints de referencia
 - [x] Control de 13-gramas (ninguno de los 2.000.000 de bloques comparte alguno con el examen)
 - [ ] URL de cada artículo de Wikipedia del examen, para la atribución
 - [ ] Forma de contar los FLOPs en arquitecturas que no sean un Transformer denso

@@ -46,7 +46,7 @@ torchrun --nproc_per_node=4 baseline/train.py --etapa golfo
 
 El script descarga el dataset por sí mismo, así que la descarga manual de arriba no hace falta para entrenar el baseline. Para comprobar que funciona sin entrenar entero, usa `--pasos 40 --salida resultados/prueba`. La [guía del baseline](baseline/README.md) explica las salidas.
 
-La puntuación de referencia todavía no está publicada. No la inventes.
+La referencia del minigolfo es 1,1688 de BPB ponderado, con los detalles en la [guía del baseline](baseline/README.md). El golfo todavía no tiene puntuación de referencia, así que no la inventes.
 
 ## Evaluar un checkpoint
 

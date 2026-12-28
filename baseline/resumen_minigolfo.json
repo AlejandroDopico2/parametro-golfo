@@ -1,0 +1,17 @@
+{
+ "etapa": "minigolfo",
+ "parcial": false,
+ "semilla": 101,
+ "parametros": 97638912,
+ "tokens": 499968000,
+ "flops_6nd": 292897989328896000,
+ "gpus": 4,
+ "gpu": "NVIDIA GeForce RTX 3090",
+ "segundos": 2272,
+ "horas_gpu": 2.52,
+ "tokens_por_s": 220044,
+ "vram_max_gb": 11.12,
+ "dataset": "rubenfb23/parametro-golfo-train",
+ "revision": "afaac338583a34e7437504a26f2bfb12f7424285",
+ "torch": "2.14.1+cu130"
+}
