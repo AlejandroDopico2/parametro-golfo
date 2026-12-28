@@ -37,7 +37,16 @@ hf download rubenfb23/parametro-golfo-train --repo-type dataset \
 
 Para el golfo, cambia el patrón por `'data/*'`. Cada fila tiene 1.001 tokens. La entrada son los 1.000 primeros y el objetivo los 1.000 últimos.
 
-Todavía no hay en este repositorio código que entrene el baseline. No inventes ese comando ni des una puntuación oficial.
+## Entrenar el baseline
+
+```bash
+torchrun --nproc_per_node=4 baseline/train.py                  # minigolfo
+torchrun --nproc_per_node=4 baseline/train.py --etapa golfo
+```
+
+El script descarga el dataset por sí mismo, así que la descarga manual de arriba no hace falta para entrenar el baseline. Para comprobar que funciona sin entrenar entero, usa `--pasos 40 --salida resultados/prueba`. La [guía del baseline](baseline/README.md) explica las salidas.
+
+La puntuación de referencia todavía no está publicada. No la inventes.
 
 ## Evaluar un checkpoint
 

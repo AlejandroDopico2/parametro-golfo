@@ -1,0 +1,49 @@
+# Baseline
+
+GPT causal denso, entrenado con el [dataset común](../README.md#datos). El código está en [model.py](model.py) y [train.py](train.py).
+
+## Arquitectura
+
+12 capas, ancho 768, 12 cabezas de 64, MLP de 3.072 y contexto de 1.000 tokens. Cada capa aplica LayerNorm antes de la atención causal con RoPE (θ = 10.000) y antes del MLP con GELU. La matriz de embeddings es también la de salida.
+
+| Parte | Parámetros |
+|---|---:|
+| Embeddings (16.384 × 768) | 12.582.912 |
+| Atención | 28.348.416 |
+| MLP | 56.669.184 |
+| LayerNorm | 38.400 |
+| **Total** | **97.638.912** |
+
+## Entrenamiento
+
+| | |
+|---|---|
+| Lote | 128 bloques de 1.000 tokens |
+| Pasos | 3.906 en minigolfo y 15.625 en golfo |
+| Optimizador | AdamW, β = (0,9, 0,95), weight decay 0,1 en las matrices |
+| Learning rate | 6 × 10⁻⁴, warmup del 2 % y coseno hasta el 10 % |
+| Recorte de gradiente | 1,0 |
+| Precisión y semilla | BF16 y 101 |
+
+El cómputo del minigolfo es 6 × 97.638.912 × 499.968.000 ≈ 2,93 × 10¹⁷ FLOPs.
+
+## Ejecutar
+
+Desde la raíz del repositorio y con el entorno de [Empezar](../README.md#empezar).
+
+```bash
+torchrun --nproc_per_node=4 baseline/train.py                  # minigolfo
+torchrun --nproc_per_node=4 baseline/train.py --etapa golfo
+```
+
+Sirve con 1, 2, 4 u 8 GPUs. Si falta memoria, baja `--microbatch` (16 por defecto, unos 11 GB por GPU). Si se interrumpe, el mismo comando sigue desde el último checkpoint.
+
+En `resultados/baseline/` quedan estas salidas. Usa otra carpeta con `--salida` para cada ejecución distinta.
+
+- `ck_010`, `ck_025`, `ck_050`, `ck_075` y `ck_100`, en formato Hugging Face (GPT-NeoX) y listos para evaluar.
+- `log.jsonl`, con la pérdida y los tokens por segundo.
+- `resumen.json`, con parámetros, tokens, FLOPs, horas de GPU y VRAM máxima.
+
+## Probar otra arquitectura
+
+Cambia `model.py` y la exportación `save_hf` de `train.py`. Los datos, su orden, el tokenizador y el presupuesto de FLOPs no cambian.
