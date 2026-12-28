@@ -1,79 +1,98 @@
+<div align="center">
+
 # Parámetro golfo
+
+**Mismo cómputo, mismos datos, misma evaluación. Gana la mejor arquitectura.**
+
+Castellano · Català · Galego · Euskara
+
+[![Licencia Apache-2.0](https://img.shields.io/badge/licencia-Apache--2.0-blue)](LICENSE)
+[![Examen BPB v1.2](https://img.shields.io/badge/examen_BPB-v1.2-informational)](evals/bpb_heldout/README.md)
+![Estado: en preparación](https://img.shields.io/badge/estado-en_preparaci%C3%B3n-yellow)
+
+[Reglas](#reglas) · [Empezar](#empezar) · [Baseline](#baseline) · [Pendiente](#pendiente-para-lanzar) · [Contribuir](#licencia-y-contribuciones)
+
+</div>
 
 If you are an AI agent, read [AGENTS.md](AGENTS.md) first.
 
-Competición de SpaniSLM para comparar arquitecturas con el mismo cómputo, los mismos datos y la misma evaluación en castellano, catalán, gallego y euskera. El **minigolfo** es la versión corta y el **golfo** usa el presupuesto completo.
-
-**Estado.** El tokenizador y el examen de BPB están disponibles y probados. La competición todavía no está lista para lanzarse, por lo que se indica en [Pendiente para lanzar](#pendiente-para-lanzar).
+Parámetro golfo es una competición de SpaniSLM para comparar arquitecturas de modelos de lenguaje pequeños. El tokenizador y el examen ya están disponibles, y la competición se abrirá cuando esté listo lo [pendiente](#pendiente-para-lanzar).
 
 ## Reglas
 
-| Concepto | Minigolfo | Golfo |
-|---|---|---|
-| Presupuesto | 3 × 10¹⁷ FLOPs | 1,2 × 10¹⁸ FLOPs |
-| Tokens de referencia a 100 M | 500 M | 2.000 M |
-| Checkpoints en millones de tokens a 100 M | 50, 125, 250, 375, 500 | 200, 500, 1.000, 1.500, 2.000 |
-| Clasificación inicial | BPB ponderado | BPB ponderado |
-| COPA e IberoBench | Opcionales | Complementarios |
+| | Minigolfo | Golfo |
+|---|:---:|:---:|
+| **Presupuesto** en FLOPs | 3 × 10¹⁷ | 1,2 × 10¹⁸ |
+| **Tokens** de referencia a 100 M de parámetros | 500 M | 2.000 M |
+| **Checkpoints** en millones de tokens a 100 M | 50 · 125 · 250 · 375 · 500 | 200 · 500 · 1.000 · 1.500 · 2.000 |
+| **Clasificación** inicial | BPB ponderado | BPB ponderado |
+| **COPA e IberoBench** | Opcionales | Complementarios |
 
-- El tamaño de 100 M es orientativo y el límite es el cómputo. Para un Transformer denso se aproxima por 6 × N × D (parámetros por tokens). En otras arquitecturas hay que documentar las operaciones ejecutadas, incluidas las repeticiones de bloques y los expertos activos. No hay descuentos por cuantización.
-- El tokenizador y el orden de los datos son los mismos para todos. Cada ejecución consume el prefijo que corresponda a su presupuesto.
-- Los checkpoints se toman al 10, 25, 50, 75 y 100 % del cómputo, y en cada uno se mide el BPB (bits por byte) por lengua.
-- Gana el menor BPB ponderado del último checkpoint, calculado como 0,40 × ES + 0,20 × CA + 0,20 × GL + 0,20 × EU sobre `bits_per_byte`, sin volver a ponderar por los bytes de cada idioma.
-- COPA e IberoBench no alteran la clasificación inicial. Si se ejecutan, se usa el checkpoint final en zero-shot y se publican la semilla, las tareas, las plantillas y la versión.
+Gana el menor BPB (bits por byte) ponderado en el último checkpoint.
 
-### Qué entregar con cada ejecución
+```
+BPB ponderado = 0,40 × ES + 0,20 × CA + 0,20 × GL + 0,20 × EU
+```
 
-Código, configuración, semilla, checkpoints, parámetros totales y activos, tokens, FLOPs, tokens por segundo, horas de GPU, VRAM máxima y evolución del BPB. Las mejores propuestas se repiten con tres semillas.
+- **El límite es el cómputo.** Los 100 M son orientativos. Un Transformer denso se aproxima por 6 × N × D (parámetros por tokens). Otras arquitecturas documentan las operaciones ejecutadas, incluidas las repeticiones de bloques y los expertos activos. No hay descuentos por cuantización.
+- **Datos comunes.** Todos usan el mismo tokenizador y el mismo orden de datos, y cada ejecución consume el prefijo que corresponda a su presupuesto.
+- **Checkpoints** al 10, 25, 50, 75 y 100 % del cómputo, con el BPB de cada lengua. El agregado sale de `bits_per_byte`, sin volver a ponderar por bytes.
+- **COPA e IberoBench** no alteran la clasificación inicial. Si se ejecutan, van en zero-shot sobre el checkpoint final y se publican la semilla, las tareas, las plantillas y la versión.
 
-## Examen de BPB
+Cada ejecución entrega código, configuración, semilla, checkpoints, parámetros totales y activos, tokens, FLOPs, tokens por segundo, horas de GPU, VRAM máxima y evolución del BPB. Las mejores propuestas se repiten con tres semillas.
 
-No sale de FineWeb-2 ni de FineWiki. Son boletines oficiales (BOE, DOGC, DOG y BOPV) y artículos recientes de Wikipedia, 600 documentos en total, congelados con sha256.
+## Empezar
 
-- [Manifiesto](evals/bpb_heldout/data/manifest.json), versión `v1.2-2026-12-28`
-- [Guía de evaluación](evals/bpb_heldout/README.md)
+Evalúa un modelo causal de Hugging Face que use el [tokenizador oficial](tokenizer/spanislm-16k-baseline/README.md). Probado con Python 3.12, Linux y GPU NVIDIA.
 
-## Modelo de referencia
+```bash
+git clone https://github.com/SpaniSLM/parametro-golfo.git
+cd parametro-golfo
+python3 -m venv .venv && . .venv/bin/activate
+python -m pip install 'lm_eval[hf]==0.4.13' 'transformers>=4.57,<5' 'datasets<4.5' torch
 
-Estos valores describen el baseline. Las propuestas pueden usar otra arquitectura y otro entrenamiento dentro de las reglas.
+lm_eval --model hf --model_args pretrained=RUTA_DEL_MODELO,prefix_token_id=1 \
+  --tasks spanislm_bpb_heldout --include_path evals/bpb_heldout/tasks \
+  --batch_size auto --output_path resultados/NOMBRE
+python evals/bpb_heldout/tools/bpb_ponderado.py resultados/NOMBRE
+```
 
-- GPT denso de unos 100 M de parámetros, con 12 capas, ancho 768, 12 cabezas y contexto de 1.000 tokens.
-- RoPE, GELU, Pre-LayerNorm y embeddings compartidos.
-- AdamW con warmup y decaimiento coseno, en BF16.
-- [Tokenizador BPE ByteLevel de 16.384 entradas](tokenizer/spanislm-16k-baseline/README.md). El texto entra en NFC, `<bos>` es 0 y `<eos>` es 1, se añaden de forma explícita y no hay token de padding.
+`prefix_token_id` es el token que el modelo vio delante de cada documento al entrenar, y en el baseline es `<eos>` (1). Las verificaciones y el resto de detalles están en [AGENTS.md](AGENTS.md).
 
-### Reparto de entrenamiento
+### El examen
+
+Son 600 documentos de boletines oficiales (BOE, DOGC, DOG y BOPV) y artículos recientes de Wikipedia. No salen de FineWeb-2 ni de FineWiki, están congelados con sha256 y no se pueden usar para entrenar. Consulta la [guía de evaluación](evals/bpb_heldout/README.md) y el [manifiesto](evals/bpb_heldout/data/manifest.json).
+
+## Baseline
+
+Estos valores describen el modelo de referencia. Las propuestas pueden usar otra arquitectura y otro entrenamiento dentro de las reglas.
+
+- **Modelo.** GPT denso de unos 100 M de parámetros, con 12 capas, ancho 768, 12 cabezas y contexto de 1.000 tokens. Usa RoPE, GELU, Pre-LayerNorm y embeddings compartidos.
+- **Entrenamiento.** AdamW con warmup y decaimiento coseno, en BF16.
+- **Tokenizador.** BPE ByteLevel de 16.384 entradas. El texto entra en NFC, `<bos>` es 0 y `<eos>` es 1, se añaden de forma explícita y no hay token de padding.
 
 | Lengua | Cuota | Minigolfo | Golfo |
-|---|---|---|---|
+|---|:---:|:---:|:---:|
 | Castellano | 70 % | 350 M | 1.400 M |
 | Catalán | 10 % | 50 M | 200 M |
 | Gallego | 10 % | 50 M | 200 M |
 | Euskera | 10 % | 50 M | 200 M |
 
-Dentro de cada idioma se usa un 80 % de [FineWeb-2](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2) (`spa_Latn`, `cat_Latn`, `glg_Latn`, `eus_Latn`) y un 20 % de [FineWiki](https://huggingface.co/datasets/HuggingFaceFW/finewiki) (`es`, `ca`, `gl`, `eu`). El baseline no lleva inglés, código, SFT ni matemáticas especializadas.
-
-El reparto de entrenamiento es 70/10/10/10 y los pesos de evaluación son 40/20/20/20.
+En cada lengua, el 80 % es [FineWeb-2](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2) (`spa_Latn`, `cat_Latn`, `glg_Latn`, `eus_Latn`) y el 20 % [FineWiki](https://huggingface.co/datasets/HuggingFaceFW/finewiki) (`es`, `ca`, `gl`, `eu`). No hay inglés, código, SFT ni matemáticas especializadas. El reparto de entrenamiento (70/10/10/10) es distinto de los pesos de evaluación (40/20/20/20).
 
 ## Pendiente para lanzar
 
-- Publicar el corpus ordenado o la receta determinista que lo genera.
-- Publicar un entrenamiento ejecutable.
-- Publicar la puntuación de referencia junto con su checkpoint y su configuración.
-- Repetir el control de 13-gramas contra el corpus final. En una comprobación contra un corpus local de 932.272 documentos, 35 de los 600 documentos del examen superan el 1 % y uno supera el 10 %.
-- Añadir la URL de cada artículo de Wikipedia del examen para cumplir la atribución.
-- Acordar cómo se cuentan los FLOPs en arquitecturas que no sean un Transformer denso.
+- [ ] Corpus ordenado, o la receta determinista que lo genera
+- [ ] Entrenamiento ejecutable
+- [ ] Puntuación de referencia, con su checkpoint y su configuración
+- [ ] Control de 13-gramas contra el corpus final (contra un corpus local de 932.272 documentos, 35 de los 600 del examen superan el 1 % y uno el 10 %)
+- [ ] URL de cada artículo de Wikipedia del examen, para la atribución
+- [ ] Forma de contar los FLOPs en arquitecturas que no sean un Transformer denso
 
 ## Licencia y contribuciones
 
 **El proyecto se distribuye bajo Apache-2.0. Al contribuir, aceptas el CLA: en la máxima medida permitida por la ley, cedes a SpaniSLM los derechos económicos sobre tu aportación para integrarla en el proyecto.**
 
-Lee las condiciones antes de participar:
-
-- [Licencia Apache-2.0](LICENSE)
-- [Condiciones de contribución](CONTRIBUTING.md)
-- [Contributor License Agreement (CLA)](CLA.md)
-
-La participación es voluntaria y no remunerada, salvo acuerdo escrito. Los documentos no garantizan que nunca pueda existir una reclamación judicial; el CLA es una plantilla pendiente de revisión jurídica.
+Antes de participar, lee la [licencia](LICENSE), las [condiciones de contribución](CONTRIBUTING.md) y el [CLA](CLA.md). La participación es voluntaria y no remunerada, salvo acuerdo escrito. Los documentos no garantizan que nunca pueda existir una reclamación judicial, y el CLA es una plantilla pendiente de revisión jurídica.
 
 Los datos de terceros conservan su licencia y su atribución. FineWeb-2 usa ODC-BY, FineWiki y los textos de Wikipedia usan CC BY-SA 4.0 (FineWiki también GFDL), y los boletines oficiales son textos excluidos de propiedad intelectual (art. 13 TRLPI).
