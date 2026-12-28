@@ -24,7 +24,8 @@ class BPB(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.path = Path(tmp.name) / "results_test.json"
-        self.data = {"config": {"limit": None}, "results": {}, "versions": {}, "n-samples": {}}
+        config = {"limit": None, "model_args": {"prefix_token_id": 1}}
+        self.data = {"config": config, "results": {}, "versions": {}, "n-samples": {}}
         for (lang, count), score in zip(DOCS.items(), (1.0491, 1.1735, 1.2297, 1.3424)):
             task = f"spanislm_bpb_{lang}"
             self.data["versions"][task] = 1.2
@@ -45,6 +46,28 @@ class BPB(unittest.TestCase):
         result = self.score(self.path.parent)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("ponderado: 1.1688", result.stdout)
+
+    def test_prefijo_ausente(self):
+        del self.data["config"]["model_args"]
+        self.reject("prefix_token_id=1")
+        self.data["config"]["model_args"] = {"pretrained": "modelo"}
+        self.reject("prefix_token_id=1")
+
+    def test_prefijo_invalido(self):
+        for value in (0, 2, None, True, 1.0):
+            with self.subTest(value=value):
+                self.data["config"]["model_args"] = {"prefix_token_id": value}
+                self.reject("prefix_token_id=1")
+
+    def test_prefijo_en_argumentos_de_texto(self):
+        self.data["config"]["model_args"] = "pretrained=modelo,prefix_token_id=1,dtype=auto"
+        result = self.score()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ponderado: 1.1688", result.stdout)
+        for args in ("pretrained=prefix_token_id=1", "prefix_token_id=10", "prefix_token_id=1,prefix_token_id=0"):
+            with self.subTest(args=args):
+                self.data["config"]["model_args"] = args
+                self.reject("prefix_token_id=1")
 
     def test_limit(self):
         self.data["config"]["limit"] = 2

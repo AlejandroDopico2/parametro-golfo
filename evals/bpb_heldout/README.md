@@ -13,8 +13,8 @@ Texto de prueba para medir el BPB (bits por byte) en español, catalán, gallego
 ## Cómo se ha construido
 
 1. Se unieron los boletines (v0) con los textos de Persus y se quitaron duplicados exactos, títulos repetidos y casi duplicados (Jaccard de 13-gramas mayor que 0,5) cuando intervenía un texto de Persus. El resultado es la v1, con 628 documentos. Lo hace `tools/merge_bpb_heldout_persus.py` y el detalle está en `data/merge_report.json`.
-2. Sobre la v1 se miró, para cada documento, qué fracción de sus 13-gramas de palabras aparece en un corpus de entrenamiento en español que tengo en local. Se quitaron del examen los 19 documentos con un 10 % o más: 9 en español, 6 en gallego y 4 en euskera, ninguno en catalán. Casi todos son boletines, que repiten muchas fórmulas, y 2 son artículos de Wikipedia. Los 75 documentos que coinciden entre un 1 % y un 10 % se quedan y están anotados en `manifest.json`, en `flagged_kept_1_to_10pct`. Lo hace `tools/filter_bpb_v1_1.py` y el informe está en `data/contaminacion_corpus_local_v1.json`.
-3. La v1.2 retira 9 boletines en gallego que contenían datos personales de particulares. La v1.1 no debe usarse ni redistribuirse.
+2. Para crear la v1.1, `tools/filter_bpb_v1_1.py` usó el [informe sobre la v1](data/contaminacion_corpus_local_v1.json), que mide la fracción de 13-gramas de palabras de cada documento presentes en un corpus local en español. Se retiraron los 19 documentos con un 10 % o más de coincidencias (9 en español, 6 en gallego y 4 en euskera). Eran 17 boletines y 2 artículos de Wikipedia. La v1.1 conservó 75 documentos marcados con más del 1 % y menos del 10 % de coincidencias.
+3. La v1.2 retiró 9 boletines en gallego que contenían datos personales de particulares. Siete estaban entre los 75 marcados. El [manifiesto de la v1.2](data/manifest.json) recoge los **68 documentos marcados que se conservan** en `flagged_kept_1_to_10pct` por lengua (16 ES, 13 CA, 21 GL y 18 EU). La v1.1 no debe usarse ni redistribuirse.
 
 El informe del paso 2 se refiere al corpus local histórico. El filtrado de los datos de entrenamiento publicados se describe [más abajo](#repetir-la-comprobación-de-contaminación).
 
@@ -48,7 +48,9 @@ lm_eval --model hf --model_args pretrained=RUTA_DEL_MODELO,prefix_token_id=1 \
 python evals/bpb_heldout/tools/bpb_ponderado.py resultados/NOMBRE
 ```
 
-Con el tokenizador oficial, `prefix_token_id=1` antepone `<eos>` a cada documento, igual que en la [referencia](../../baseline/README.md#resultados-del-minigolfo). Si se omite, el adaptador de Hugging Face de lm-eval 0.4.13 utiliza `<bos>` (0). Comprueba el prefijo en `config.model_args` del JSON.
+Con el tokenizador oficial, `prefix_token_id=1` antepone `<eos>` a cada documento, igual que en la [referencia](../../baseline/README.md#resultados-del-minigolfo). Si se omite, el adaptador de Hugging Face de lm-eval 0.4.13 utiliza `<bos>` (0). El agregador rechaza el resultado si falta el prefijo en `config.model_args` del JSON o si su valor es distinto de 1. En ese caso, repite la evaluación con el comando anterior.
+
+En documentos largos, [lm-eval 0.4.13](https://github.com/EleutherAI/lm-evaluation-harness/blob/v0.4.13/lm_eval/utils.py#L335-L383) puntúa cada token una sola vez. Por ejemplo, en un documento de 1.200 tokens, el baseline puntúa los primeros 1.000 en la primera ventana. La segunda reutiliza parte de la primera como contexto y solo puntúa los 200 tokens restantes.
 
 Usa una carpeta nueva por checkpoint. Si contiene varios resultados, pasa al agregador la ruta del JSON concreto. El agregador valida la versión y los recuentos `original` y `effective` de `n-samples` frente al manifiesto de las cuatro lenguas antes de aplicar los [pesos oficiales](../../README.md#reglas). Las pruebas parciales con `--limit` o `--samples` no sirven como puntuación.
 

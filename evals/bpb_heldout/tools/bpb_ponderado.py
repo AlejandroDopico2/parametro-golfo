@@ -2,7 +2,8 @@
 """BPB ponderado (0,4 es y 0,2 ca, gl y eu) a partir del JSON de resultados de lm-eval.
 
 Uso:  python evals/bpb_heldout/tools/bpb_ponderado.py CARPETA_O_JSON
-Si recibe una carpeta, exige un único results_*.json. Valida las cuatro lenguas contra el manifiesto.
+Si recibe una carpeta, exige un único results_*.json. Comprueba el prefijo de evaluación
+y valida las cuatro lenguas contra el manifiesto.
 """
 import json
 import math
@@ -11,6 +12,18 @@ from pathlib import Path
 
 PESOS = {"es": 0.4, "ca": 0.2, "gl": 0.2, "eu": 0.2}
 MANIFEST = Path(__file__).resolve().parents[1] / "data" / "manifest.json"
+
+
+def has_eos_prefix(model_args):
+    """lm-eval guarda model_args como diccionario o como argumentos separados por comas."""
+    if isinstance(model_args, dict):
+        prefix = model_args.get("prefix_token_id")
+        return type(prefix) is int and prefix == 1
+    if isinstance(model_args, str):
+        args = (arg.partition("=") for arg in model_args.strip().split(","))
+        prefixes = [value.strip() for key, _, value in args if key == "prefix_token_id"]
+        return prefixes == ["1"]
+    return False
 
 
 def main():
@@ -30,8 +43,11 @@ def main():
         sys.exit(f"No se pudo leer {p}: {exc}")
     if not isinstance(r, dict) or not isinstance(r.get("config", {}), dict):
         sys.exit("Se esperaba un JSON de resultados de lm-eval.")
-    if r.get("config", {}).get("limit") is not None:
+    config = r.get("config", {})
+    if config.get("limit") is not None:
         sys.exit("Ejecución parcial (--limit). No es una puntuación.")
+    if not has_eos_prefix(config.get("model_args")):
+        sys.exit("Se requiere prefix_token_id=1 en config.model_args. Repite la evaluación con ese prefijo.")
     frozen = json.loads(MANIFEST.read_text(encoding="utf-8"))
     version = frozen["version"].split("-", 1)[0].removeprefix("v")
     bpb = {}
