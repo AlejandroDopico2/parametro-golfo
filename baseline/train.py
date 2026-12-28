@@ -11,9 +11,12 @@ los datos, el orden y el presupuesto.
 """
 import argparse
 import contextlib
+import hashlib
+import inspect
 import json
 import math
 import os
+import re
 import time
 from pathlib import Path
 
@@ -55,6 +58,13 @@ def lr_at(step, total):
     return LR * (FLOOR + (1 - FLOOR) * 0.5 * (1 + math.cos(math.pi * min(t, 1))))
 
 
+def build_optimizer(net):
+    decay = [p for p in net.parameters() if p.dim() >= 2]
+    rest = [p for p in net.parameters() if p.dim() < 2]
+    return torch.optim.AdamW([{"params": decay, "weight_decay": WEIGHT_DECAY}, {"params": rest, "weight_decay": 0.0}],
+                             lr=LR, betas=BETAS, fused=True)
+
+
 def save_hf(net, out):
     """Exporta a GPT-NeoX de Hugging Face junto con el tokenizador oficial."""
     layers, width, heads = MODEL["layers"], MODEL["width"], MODEL["heads"]
@@ -86,46 +96,96 @@ def save_hf(net, out):
                             clean_up_tokenization_spaces=False).save_pretrained(out)
 
 
-def main():
+def parse_args(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--etapa", choices=list(STAGES), default="minigolfo")
-    ap.add_argument("--salida", type=Path, default=ROOT / "resultados" / "baseline")
+    ap.add_argument("--variante", default="base", help="nombre de la variante para identificar la ejecución")
+    ap.add_argument("--semilla", type=int, default=SEED)
+    ap.add_argument("--salida", type=Path, help="carpeta de salida alternativa")
     ap.add_argument("--microbatch", type=int, default=16, help="bájalo si falta memoria de GPU")
     ap.add_argument("--pasos", type=int, help="prueba corta con este número de pasos")
     ap.add_argument("--no-compile", action="store_true")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", args.variante):
+        ap.error("--variante debe empezar por una letra o cifra y solo admite letras ASCII, cifras, punto, _ y -")
+    if args.pasos is not None and args.pasos < 1:
+        ap.error("--pasos debe ser positivo")
+    if args.salida is None:
+        name = f"{args.variante}-s{args.semilla}"
+        if args.pasos is not None:
+            name += f"-p{args.pasos}"
+        args.salida = ROOT / "resultados" / "baseline" / args.etapa / name
+    return args
+
+
+def function_hash(fn):
+    """Detecta cambios de implementación aunque los hiperparámetros sigan iguales."""
+    return hashlib.sha256(inspect.getsource(fn).encode("utf-8")).hexdigest()
+
+
+def run_config(args, world):
+    """Identifica la receta incluso si dos variantes tienen pesos de las mismas dimensiones."""
+    model_source = (ROOT / "baseline" / "model.py").read_text(encoding="utf-8")
+    return {
+        "etapa": args.etapa, "variante": args.variante, "semilla": args.semilla, "pasos": args.pasos,
+        "dataset": DATASET, "revision": REVISION, "modelo": MODEL.copy(),
+        "modelo_sha256": hashlib.sha256(model_source.encode("utf-8")).hexdigest(),
+        "calendario_sha256": function_hash(lr_at), "optimizador_sha256": function_hash(build_optimizer),
+        "vocab": VOCAB, "contexto": CTX, "lote": BATCH, "microbatch": args.microbatch,
+        "gpus": world, "compile": not args.no_compile, "lr": LR, "betas": BETAS,
+        "weight_decay": WEIGHT_DECAY, "clip": CLIP, "warmup": WARMUP, "floor": FLOOR,
+    }
+
+
+def load_resume(path, config, total):
+    if not path.exists():
+        return None
+    state = torch.load(path, map_location="cpu", weights_only=True)
+    if not isinstance(state, dict) or not isinstance(state.get("config"), dict):
+        raise ValueError(f"{path} sin configuración. Usa la versión original del entrenador u otra --salida.")
+    saved = state["config"]
+    keys = config.keys() | saved.keys()
+    changed = sorted(k for k in keys if k not in config or k not in saved or config[k] != saved[k])
+    if state.get("total") != total:
+        changed.append("total")
+    if changed:
+        raise ValueError(f"{path} incompatible ({', '.join(changed)}). Usa el código y el comando originales u otra --salida.")
+    return state
+
+
+def main():
+    args = parse_args()
 
     world, local = int(os.environ.get("WORLD_SIZE", 1)), int(os.environ.get("LOCAL_RANK", 0))
+    out = args.salida
+    total = args.pasos or STAGES[args.etapa]["tokens"] // (BATCH * CTX)
+    config = run_config(args, world)
+    resume = out / "resume.pt"
+    state = load_resume(resume, config, total)
     torch.cuda.set_device(local)
     if world > 1:
         dist.init_process_group("nccl")
     main_rank = local == 0
-    total = args.pasos or STAGES[args.etapa]["tokens"] // (BATCH * CTX)
     rows = load_rows(args.etapa)
     assert len(rows) >= total * BATCH
 
-    torch.manual_seed(SEED)
+    torch.manual_seed(args.semilla)
     torch.set_float32_matmul_precision("high")
     net = GPT(VOCAB, context=CTX, **MODEL).cuda()
     ddp = torch.nn.parallel.DistributedDataParallel(net, device_ids=[local]) if world > 1 else None
     forward = ddp or net
     if not args.no_compile:
         forward = torch.compile(forward)
-    decay = [p for p in net.parameters() if p.dim() >= 2]
-    rest = [p for p in net.parameters() if p.dim() < 2]
-    opt = torch.optim.AdamW([{"params": decay, "weight_decay": WEIGHT_DECAY}, {"params": rest, "weight_decay": 0.0}],
-                            lr=LR, betas=BETAS, fused=True)
+    opt = build_optimizer(net)
 
-    out = args.salida
     if main_rank:
         out.mkdir(parents=True, exist_ok=True)
-    start, elapsed, resume = 0, 0.0, out / "resume.pt"
-    if resume.exists():
-        state = torch.load(resume, map_location="cpu", weights_only=True)
-        assert state["total"] == total, "el resume.pt es de otra ejecución; usa otra carpeta"
+    start, elapsed = 0, 0.0
+    if state is not None:
         net.load_state_dict(state["model"])
         opt.load_state_dict(state["opt"])
         start, elapsed = state["step"], state["elapsed"]
+        del state
     cuts = {round(total * f): round(f * 100) for f in CHECKPOINTS}
     log = open(out / "log.jsonl" if main_rank else os.devnull, "a")
     t0 = mark = time.time()
@@ -166,15 +226,18 @@ def main():
             window, steps_in_window, mark = torch.zeros((), device="cuda"), 0, time.time()
         if done in cuts and main_rank:
             save_hf(net, out / f"ck_{cuts[done]:03d}")
-            torch.save({"model": net.state_dict(), "opt": opt.state_dict(), "step": done, "total": total,
-                        "elapsed": elapsed + time.time() - t0}, resume)
+            tmp = resume.with_name("resume.tmp.pt")
+            torch.save({"config": config, "model": net.state_dict(), "opt": opt.state_dict(),
+                        "step": done, "total": total, "elapsed": elapsed + time.time() - t0}, tmp)
+            tmp.replace(resume)
             print("checkpoint", done * BATCH * CTX, flush=True)
 
     if main_rank:
         seconds = elapsed + time.time() - t0
         tokens, params = total * BATCH * CTX, n_params(net)
         summary = {
-            "etapa": args.etapa, "parcial": args.pasos is not None, "semilla": SEED, "parametros": params,
+            "etapa": args.etapa, "variante": args.variante, "parcial": args.pasos is not None,
+            "semilla": args.semilla, "parametros": params,
             "tokens": tokens, "flops_6nd": 6 * params * tokens, "gpus": world, "gpu": torch.cuda.get_device_name(),
             "segundos": round(seconds), "horas_gpu": round(seconds * world / 3600, 2),
             "tokens_por_s": round(tokens / seconds), "vram_max_gb": round(torch.cuda.max_memory_allocated() / 2**30, 2),

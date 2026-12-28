@@ -32,15 +32,20 @@ El cómputo del minigolfo es 6 × 97.638.912 × 499.968.000 ≈ 2,93 × 10¹⁷ 
 Desde la raíz del repositorio y con el entorno de [Empezar](../README.md#empezar).
 
 ```bash
-torchrun --nproc_per_node=4 baseline/train.py                  # minigolfo
-torchrun --nproc_per_node=4 baseline/train.py --etapa golfo
+torchrun --nproc_per_node=4 baseline/train.py                # resultados/baseline/minigolfo/base-s101/
+torchrun --nproc_per_node=4 baseline/train.py --etapa golfo  # resultados/baseline/golfo/base-s101/
 ```
 
-Sirve con 1, 2, 4 u 8 GPUs. Si falta memoria, baja `--microbatch` (16 por defecto, unos 11 GB por GPU). Si se interrumpe, el mismo comando sigue desde el último checkpoint.
+Sirve con 1, 2, 4 u 8 GPUs. Si falta memoria, baja `--microbatch` (16 por defecto, unos 11 GB por GPU).
 
-En `resultados/baseline/` quedan estas salidas. Usa otra carpeta con `--salida` para cada ejecución distinta.
+La ruta por defecto separa etapa, variante y semilla. `--variante` identifica el experimento, sin modificar la arquitectura. Por ejemplo, `--variante prueba --semilla 102 --pasos 40` guarda la prueba corta en `resultados/baseline/minigolfo/prueba-s102-p40/`. Con `--salida` eliges la carpeta exacta.
+
+Para reanudar, usa el código y el comando originales. El entrenador comprueba la configuración (incluidos el número de GPUs y el microbatch) y las huellas del código de `model.py`, del calendario de aprendizaje (`lr_at`) y del optimizador (`build_optimizer`). Si cambia alguna, usa una carpeta nueva. Para continuar un `resume.pt` antiguo sin configuración o sin estas huellas, usa la versión del entrenador que lo creó.
+
+En cada carpeta quedan estas salidas.
 
 - `ck_010`, `ck_025`, `ck_050`, `ck_075` y `ck_100`, en formato Hugging Face (GPT-NeoX) y listos para evaluar.
+- `resume.pt`, con la configuración, los pesos y el estado del optimizador del último checkpoint.
 - `log.jsonl`, con la pérdida y los tokens por segundo.
 - `resumen.json`, con parámetros, tokens, FLOPs, horas de GPU y VRAM máxima.
 
