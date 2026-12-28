@@ -73,4 +73,4 @@ Si falta alguna lengua, no hay texto válido para ella o el formato es incompati
 
 ## Licencias
 
-Los boletines oficiales son textos legales excluidos de propiedad intelectual (art. 13 TRLPI). Los textos de Wikipedia están bajo CC BY-SA 4.0, así que hay que citar la autoría y mantener la licencia si se redistribuyen.
+Los boletines oficiales son textos legales excluidos de propiedad intelectual (art. 13 TRLPI). Los textos de Wikipedia están bajo CC BY-SA 4.0, así que hay que citar la autoría y mantener la licencia si se redistribuyen. La URL de cada artículo, con el detalle de cómo cumplirla, está en [ATRIBUCION.md](ATRIBUCION.md); el fichero `data/atribucion_wikipedia.jsonl` se genera y verifica con `tools/attribution_wikipedia.py`.
