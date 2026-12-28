@@ -16,7 +16,7 @@ Castellano · Català · Galego · Euskara
 
 If you are an AI agent, read [AGENTS.md](AGENTS.md) first.
 
-Parámetro golfo es un proyecto abierto de SpaniSLM para comparar arquitecturas de modelos de lenguaje pequeños en igualdad de condiciones. Los datos, el tokenizador y el examen ya están disponibles, y el resto está en [pendiente](#pendiente).
+Parámetro golfo es un proyecto abierto de SpaniSLM para comparar arquitecturas de modelos de lenguaje pequeños en igualdad de condiciones. Los datos, el tokenizador, el examen y el código del [baseline](#baseline) ya están disponibles, y el resto está en [pendiente](#pendiente).
 
 ## Reglas
 
@@ -87,16 +87,29 @@ Son 600 documentos de boletines oficiales (BOE, DOGC, DOG y BOPV) y artículos r
 
 ## Baseline
 
-Estos valores describen el modelo de referencia. Las propuestas pueden usar otra arquitectura y otro entrenamiento dentro de las reglas.
+Es el modelo de referencia que hay que mejorar. Las propuestas pueden usar otra arquitectura y otro entrenamiento dentro de las reglas.
 
-- **Modelo.** GPT denso de unos 100 M de parámetros, con 12 capas, ancho 768, 12 cabezas y contexto de 1.000 tokens. Usa RoPE, GELU, Pre-LayerNorm y embeddings compartidos.
-- **Entrenamiento.** AdamW con warmup y decaimiento coseno, en BF16.
-- **Tokenizador.** BPE ByteLevel de 16.384 entradas. El texto entra en NFC, `<bos>` es 0 y `<eos>` es 1, se añaden de forma explícita y no hay token de padding.
+| | |
+|---|---|
+| Modelo | GPT denso con RoPE, GELU, Pre-LayerNorm y embeddings compartidos |
+| Capas, ancho y cabezas | 12, 768 y 12 |
+| MLP y contexto | 3.072 y 1.000 tokens |
+| Parámetros | 97.638.912 |
+| Cómputo en minigolfo | 499.968.000 tokens, 2,93 × 10¹⁷ FLOPs |
+| Optimizador | AdamW, warmup y coseno, BF16 |
+
+Con el entorno de [Empezar](#empezar), este comando descarga los datos y entrena el minigolfo en 4 GPUs.
+
+```bash
+torchrun --nproc_per_node=4 baseline/train.py
+```
+
+El detalle de la arquitectura y del entrenamiento está en [baseline/](baseline/README.md). La puntuación de referencia se publicará cuando termine el entrenamiento en curso.
 
 ## Pendiente
 
 - [x] [Corpus ordenado](https://huggingface.co/datasets/rubenfb23/parametro-golfo-train), con el script que lo genera
-- [ ] Entrenamiento ejecutable
+- [x] [Entrenamiento ejecutable](baseline/README.md)
 - [ ] Puntuación de referencia, con su checkpoint y su configuración
 - [x] Control de 13-gramas (ninguno de los 2.000.000 de bloques comparte alguno con el examen)
 - [ ] URL de cada artículo de Wikipedia del examen, para la atribución
