@@ -1,4 +1,5 @@
 """Pruebas de los comandos de evaluación con datos temporales."""
+import gzip
 import json
 import os
 from pathlib import Path
@@ -149,6 +150,29 @@ class Contaminacion(unittest.TestCase):
         report = json.loads(self.out.read_text(encoding="utf-8"))["languages"]
         self.assertEqual(report["es"]["n_flagged"], 1)
         self.assertEqual(report["ca"]["n_flagged"], 0)
+
+    def test_bom_sin_texto(self):
+        for lang in ("es", "ca", "gl"):
+            (self.corpus / f"{lang}.txt").write_text(self.text, encoding="utf-8")
+        for ext, opener in (("txt", open), ("txt.gz", gzip.open)):
+            with self.subTest(ext=ext):
+                path = self.corpus / f"eu.{ext}"
+                with opener(path, "wt", encoding="utf-8-sig") as file:
+                    file.write("\n")
+                self.reject("eu")
+                path.unlink()
+
+    def test_bom_con_texto_valido(self):
+        for lang, ext in zip(DOCS, ("txt", "txt.gz", "jsonl", "jsonl.gz")):
+            opener = gzip.open if ext.endswith(".gz") else open
+            doc = json.dumps({"text": self.text}) if ext.startswith("jsonl") else self.text
+            with opener(self.corpus / f"{lang}.{ext}", "wt", encoding="utf-8-sig") as file:
+                file.write(doc + "\n")
+        result = self.check_corpus()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(self.out.read_text(encoding="utf-8"))["languages"]
+        for lang in DOCS:
+            self.assertEqual(report[lang]["n_flagged"], 1)
 
     def test_jsonl_incompatible_aunque_haya_texto_valido(self):
         for lang in DOCS:

@@ -67,6 +67,8 @@ python evals/bpb_heldout/tools/check_bpb_contamination.py --corpus RUTA_DEL_CORP
 - `--layout plano` busca ficheros en `es/`, `ca/`, `gl/` y `eu/` o en la raíz con nombres como `es.txt` o `ca-parte.jsonl`. Acepta TXT con un documento por línea, JSONL con `text` o `content`, ambos también en gzip, y Parquet con columna `text`.
 - `--layout reserva` busca `{wiki,web}-{lengua}-train/parte-*.parquet` con columna `text`. Para Parquet se necesita pyarrow.
 
+Los TXT y JSONL deben estar en UTF-8. Se ignora la marca inicial de orden de bytes (BOM), también en gzip. Un archivo que solo contiene esa marca y espacios o saltos de línea aporta cero documentos.
+
 Si falta alguna lengua, no hay texto válido para ella o el formato es incompatible, el comando termina con error antes de escribir el informe. Comprueba el código de salida antes de usar un JSON de una ejecución anterior.
 
 ## Licencias

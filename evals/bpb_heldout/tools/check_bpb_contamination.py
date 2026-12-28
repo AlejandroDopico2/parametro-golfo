@@ -50,7 +50,7 @@ def iter_texts(fp: Path):
             yield from batch.column(0).to_pylist()
         return
     opener = gzip.open if name.endswith(".gz") else open
-    with opener(fp, "rt", encoding="utf-8") as f:
+    with opener(fp, "rt", encoding="utf-8-sig") as f:
         if ".jsonl" in name:
             for number, line in enumerate(f, 1):
                 if line.strip():
