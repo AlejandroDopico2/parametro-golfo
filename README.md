@@ -16,7 +16,7 @@ Castellano · Català · Galego · Euskara
 
 If you are an AI agent, read [AGENTS.md](AGENTS.md) first.
 
-Parámetro golfo es un proyecto abierto de SpaniSLM para comparar arquitecturas de modelos de lenguaje pequeños en igualdad de condiciones. Los datos, el tokenizador, el examen y el código del [baseline](#baseline) ya están disponibles, y el resto está en [pendiente](#pendiente).
+Parámetro golfo es un proyecto abierto de CervantesLabs para comparar arquitecturas de modelos de lenguaje pequeños en igualdad de condiciones. Los datos, el tokenizador, el examen y el código del [baseline](#baseline) ya están disponibles, y el resto está en [pendiente](#pendiente).
 
 ## Reglas
 
@@ -68,7 +68,7 @@ En cada lengua, el 80 % es [FineWeb-2](https://huggingface.co/datasets/HuggingFa
 Evalúa un modelo causal de Hugging Face que use el [tokenizador oficial](tokenizer/spanislm-16k-baseline/README.md). Probado con Python 3.12, Linux y GPU NVIDIA.
 
 ```bash
-git clone https://github.com/SpaniSLM/parametro-golfo.git
+git clone https://github.com/QuijoteResearch/parametro-golfo.git
 cd parametro-golfo
 python3 -m venv .venv && . .venv/bin/activate
 python -m pip install 'lm_eval[hf]==0.4.13' 'transformers>=4.57,<5' 'datasets<4.5' torch
@@ -131,8 +131,8 @@ El minigolfo de referencia queda en **1,1688 de BPB ponderado**. Estos son sus c
 
 ## Licencia y contribuciones
 
-**El proyecto se distribuye bajo Apache-2.0. Al contribuir, aceptas el CLA: en la máxima medida permitida por la ley, cedes a SpaniSLM los derechos económicos sobre tu aportación para integrarla en el proyecto.**
+El código se publica bajo [Apache-2.0](LICENSE). Conservas los derechos sobre tus aportaciones, que se incorporan por defecto bajo la misma licencia.
 
-Antes de participar, lee la [licencia](LICENSE), las [condiciones de contribución](CONTRIBUTING.md) y el [CLA](CLA.md). La participación es voluntaria y no remunerada, salvo acuerdo escrito. Los documentos no garantizan que nunca pueda existir una reclamación judicial, y el CLA es una plantilla pendiente de revisión jurídica.
+Consulta [cómo contribuir](CONTRIBUTING.md) y, si usas un agente para abrir la PR, las [instrucciones para agentes](AGENTS.md).
 
 Los datos de terceros conservan su licencia y su atribución. FineWeb-2 usa ODC-BY, FineWiki y los textos de Wikipedia usan CC BY-SA 4.0 (FineWiki también GFDL), y los boletines oficiales son textos excluidos de propiedad intelectual (art. 13 TRLPI).

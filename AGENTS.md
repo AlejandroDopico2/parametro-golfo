@@ -2,6 +2,10 @@
 
 Lee antes las [reglas](README.md). Todos los comandos se ejecutan desde la raíz del repositorio y se han probado con Python 3.12 en Linux con GPU NVIDIA.
 
+## Contribuciones
+
+Lee [CONTRIBUTING.md](CONTRIBUTING.md) antes de proponer cambios. Usa la [plantilla de PR](.github/PULL_REQUEST_TEMPLATE.md) también desde la CLI o la API. Indica qué comprobaciones ejecutaste y conserva las atribuciones del material de terceros.
+
 ## Preparar el entorno
 
 ```bash
