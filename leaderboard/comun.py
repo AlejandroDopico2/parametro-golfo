@@ -57,6 +57,11 @@ def comprobar(carpeta):
         x = d.get(campo)
         if not isinstance(x, list) or not x or not all(isinstance(v, str) and v and PENDIENTE not in v for v in x):
             fallos.append(f"`{campo}` debe ser una lista con al menos un texto")
+    if isinstance(d.get("autores"), list) and any(
+        not isinstance(a, str) or not re.fullmatch(r"@?[a-zA-Z0-9][a-zA-Z0-9-]{0,38}", a.strip())
+        for a in d["autores"]
+    ):
+        fallos.append("Usa un usuario de GitHub por autor")
     params = d.get("parametros")
     if not isinstance(params, dict) or not all(es_numero(params.get(k)) for k in ("totales", "activos")):
         fallos.append("`parametros` necesita `totales` y `activos`")

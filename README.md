@@ -10,7 +10,7 @@ Castellano · Català · Galego · Euskara
 [![Examen BPB v1.2](https://img.shields.io/badge/examen_BPB-v1.2-informational)](evals/bpb_heldout/README.md)
 ![Estado: en preparación](https://img.shields.io/badge/estado-en_preparaci%C3%B3n-yellow)
 
-[Reglas](#reglas) · [Competición](#competición-semanal) · [Datos](#datos) · [Empezar](#empezar) · [Baseline](#baseline) · [Pendiente](#pendiente) · [Contribuir](#licencia-y-contribuciones)
+[Reglas](#reglas) · [Clasificación](#clasificación-histórica) · [Datos](#datos) · [Empezar](#empezar) · [Baseline](#baseline) · [Pendiente](#pendiente) · [Contribuir](#licencia-y-contribuciones)
 
 </div>
 
@@ -41,9 +41,9 @@ BPB ponderado = 0,40 × ES + 0,20 × CA + 0,20 × GL + 0,20 × EU
 
 Cada ejecución entrega código, configuración, semilla, checkpoints, parámetros totales y activos, tokens, FLOPs, tokens por segundo, horas de GPU, VRAM máxima y evolución del BPB. Las mejores propuestas se repiten con tres semillas.
 
-## Competición semanal
+## Clasificación histórica
 
-Cada semana se comparan propuestas de minigolfo en un [leaderboard](leaderboard/LEADERBOARD.md), y lo que mejor funcione se combinará para lanzar el golfo. Cada envío es una PR con su ejecución, sus parámetros y lo que aporta respecto a una base. La [guía de envío](leaderboard/README.md) explica los pasos.
+La [clasificación de minigolfo](leaderboard/LEADERBOARD.md) recoge la mejor marca de cada participante entre los envíos fusionados en `main`. Los coautores comparten la marca. Cada envío es una PR con su ejecución, sus parámetros y lo que aporta respecto a una base. La [guía de envío](leaderboard/README.md) explica los pasos.
 
 ## Datos
 

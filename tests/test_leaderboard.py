@@ -4,12 +4,14 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "leaderboard"))
 import comun  # noqa: E402
 import generar  # noqa: E402
+import historico  # noqa: E402
 import verificar  # noqa: E402
 
 BASE = ROOT / "leaderboard" / "referencia" / "baseline"
@@ -41,6 +43,10 @@ class LeaderboardTest(unittest.TestCase):
         self.cambiar(aporta="RELLENAR en una frase")
         self.falla("aporta")
 
+    def test_autor_sin_usuario_de_github(self):
+        self.cambiar(autores=["Ada", "Nombre con espacios"])
+        self.falla("usuario de GitHub")
+
     def test_presupuesto(self):
         self.cambiar(flops=4 * 10**17)
         self.falla("presupuesto")
@@ -65,7 +71,7 @@ class LeaderboardTest(unittest.TestCase):
         otro = {**base, "clave": "2027-S01/otro", "nombre": "otro", "referencia": False, "semana": "2027-S01",
                 "base": "baseline", "ponderado": base["ponderado"] - 0.01, "aporta": "a | b\n<img> @alguien"}
         texto = generar.generar({"baseline": base, "2027-S01/otro": otro}, set())
-        filas = [l for l in texto.splitlines() if l.startswith("| 1 ") or l.startswith("| 2 ")]
+        filas = [l for l in texto.split("## Todos los envíos")[1].splitlines() if l.startswith("| 1 ") or l.startswith("| 2 ")]
         self.assertIn("otro", filas[0])
         self.assertIn("-0,0100", filas[0])
         self.assertIn(r"a \| b \<img\>", filas[0])
@@ -118,3 +124,61 @@ class LeaderboardTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HistoricoTest(unittest.TestCase):
+    def setUp(self):
+        self.base = {**comun.comprobar(BASE), "clave": "baseline", "referencia": True}
+        self.envios = {"baseline": self.base}
+
+    def agregar(self, clave, autores, bpb, pr):
+        self.envios[clave] = {
+            **self.base, "clave": clave, "nombre": clave.split("/")[-1], "base": "baseline",
+            "referencia": False, "autores": autores, "ponderado": bpb, "pr": pr,
+        }
+
+    def test_mejor_historica_coautores_empate_y_referencia(self):
+        self.agregar("2026-S53/primero", ["Ada", "Lin", "@ada"], 1.12, 41)
+        self.agregar("2027-S01/segundo", ["ADA", "Kai"], 1.10, 42)
+        self.agregar("2027-S02/tercero", ["lin"], 1.14, 43)
+        filas = generar.clasificacion(self.envios)
+        self.assertEqual([(n, a, d["pr"]) for n, a, d in filas], [(1, "ADA", 42), (1, "Kai", 42), (3, "Lin", 41)])
+        texto = generar.generar(self.envios, set())
+        self.assertNotIn("## Semana", texto)
+        self.assertIn("/pull/42", texto)
+        mensaje = generar.discord(self.envios)
+        self.assertEqual(mensaje["allowed_mentions"], {"parse": []})
+        self.assertNotIn("/pull/43", mensaje["embeds"][0]["description"])
+
+    def test_discord_acota_el_mensaje_y_enlaza_el_historico(self):
+        for i in range(25):
+            self.agregar(f"2027-S01/{'a'*38}{i}", ["b"*37 + str(i)], 1 + i/100, 100+i)
+        embed = generar.discord(self.envios)["embeds"][0]
+        self.assertLessEqual(len(embed["description"]), 4096)
+        self.assertEqual(embed["description"].count("/pull/"), 20)
+        self.assertIn("LEADERBOARD.md", embed["url"])
+
+    def test_sin_pr_fusionada_no_puntua(self):
+        self.agregar("2027-S01/primero", ["Ada"], 1.1, 41)
+        with patch("historico.procedencia", return_value=None):
+            self.assertEqual(list(generar.aceptados(self.envios)), ["baseline"])
+
+    def test_solo_merge_del_commit_correcto_en_main(self):
+        pr = {"number": 41, "base": {"ref": "main", "repo": {"full_name": historico.REPO}},
+              "merged_at": "2026-12-29", "merge_commit_sha": "abc"}
+        for cambio in ({"merged_at": None}, {"base": dict(pr["base"], ref="otra")}, {"merge_commit_sha": "def"}, {}):
+            historico.pr_fusionada.cache_clear()
+            with patch("historico.subprocess.check_output", return_value=json.dumps([{**pr, **cambio}])):
+                self.assertEqual(historico.pr_fusionada("abc"), None if cambio else 41)
+        historico.pr_fusionada.cache_clear()
+
+    def test_anteriores_se_recalculan_con_el_examen_oficial(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = Path(tmp) / "resumen_minigolfo.json"
+            ruta.write_text(json.dumps({"revision": comun.REVISION_DATOS, "flops": 2.93e17, "params": 100000000}))
+            for nombre, bpb in [("hnet", 1.0698), ("cauce", 1.0765)]:
+                d = historico.anterior(nombre, ruta)
+                self.assertAlmostEqual(d["ponderado"], bpb, places=4)
+                self.envios[nombre] = d
+        self.assertEqual(generar.clasificacion(self.envios)[0][2]["pr"], 36)
+        self.assertEqual(len(generar.clasificacion(self.envios)), 1)
