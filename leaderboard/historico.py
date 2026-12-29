@@ -103,6 +103,6 @@ def discord(envios):
                 + "\nGana el BPB más bajo. El porcentaje indica la mejora frente a la referencia.\n\n" + texto
             ),
             "color": 0x5865F2,
-            "footer": {"text": f"{len(filas)} participantes · Mejor marca por persona · Solo PR fusionadas"},
+            "footer": {"text": "Solo PRs fusionadas"},
         }],
     }
