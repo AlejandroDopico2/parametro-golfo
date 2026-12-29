@@ -12,7 +12,8 @@ import sys
 from pathlib import Path
 
 from comun import RAIZ, SEMANA, comprobar
-from historico import URL, aceptados, clasificacion, discord
+from historico import URL, aceptados, clasificacion, discord, estado
+from propuestas import incorporar, propuestas
 
 CABECERA = """# Leaderboard de minigolfo
 
@@ -45,7 +46,6 @@ def cargar():
         clave = carpeta.name if referencia else f"{carpeta.parent.name}/{carpeta.name}"
         try:
             d = comprobar(carpeta)
-            d.pop("release", None)
             if not referencia and (not SEMANA.match(carpeta.parent.name) or d.get("semana") != carpeta.parent.name):
                 raise ValueError("`semana` debe coincidir con la carpeta")
             envios[clave] = {**d, "clave": clave, "referencia": referencia}
@@ -58,15 +58,23 @@ def cargar():
 
 
 def tabla(filas, envios, verificados):
-    lineas = ["| # | Envío | BPB | ES | CA | GL | EU | Δ base | Qué aporta | Parámetros | FLOPs | Pesos | Reentrenado |",
-              "|---:|---|---:|---:|---:|---:|---:|---:|---|---:|---:|---|:---:|"]
+    lineas = ["| # | Envío | Estado | BPB | ES | CA | GL | EU | Δ base | Qué aporta | Parámetros | FLOPs | Pesos | Reentrenado |",
+              "|---:|---|---|---:|---:|---:|---:|---:|---:|---|---:|---:|---|:---:|"]
     for puesto, d in enumerate(sorted(filas, key=lambda d: (d["ponderado"], d["clave"])), 1):
         base = envios.get(d.get("base"))
         delta = "" if d["referencia"] or not base else num(d["ponderado"] - base["ponderado"], signo=True)
         ruta = f"referencia/{d['nombre']}" if d["referencia"] else f"envios/{d['clave']}"
         nombre = f"[{d['nombre']}]({ruta}/envio.json)" + (" (referencia)" if d["referencia"] else "")
+        if not d["referencia"] and "pr" in d:
+            nombre = f"[{d['nombre']}]({URL}/pull/{d['pr']}) | {estado(d)}"
+        else:
+            nombre += " | —"
+        if "resultado" in d:
+            puntuaciones = " | ".join(num(d["bpb"][l]) for l in ("es", "ca", "gl", "eu"))
+            lineas.append(f"| {puesto} | {nombre} | **{num(d['ponderado'])}** | {puntuaciones} | "
+                          f"— | [Evaluación final]({d['resultado']}) | — | — | — | no |")
+            continue
         if "release" in d:
-            nombre = f"[{d['nombre']}](../{d['nombre']}/resumen_minigolfo.json)"
             pesos = f"[Release]({d['release']})"
         else:
             pesos = f"[HF](https://huggingface.co/{d['pesos']['repo']}/tree/{d['pesos']['revision']})"
@@ -82,15 +90,15 @@ def generar(envios, verificados):
     ranking = clasificacion(envios)
     partes = [CABECERA, "## Clasificación histórica", ""]
     if ranking:
-        partes += ["| # | Participante | Envío | BPB | Mejora frente al baseline |", "|---:|---|---|---:|---:|"]
+        partes += ["| # | Participante | Envío | BPB | Mejora frente al baseline | Estado |", "|---:|---|---|---:|---:|---|"]
         for puesto, autor, d in ranking:
             mejora = 100 * (1 - d["ponderado"] / envios["baseline"]["ponderado"])
             enlace = f"[{d['nombre']}]({URL}/pull/{d['pr']})" if "pr" in d else d["nombre"]
             partes.append(f"| {puesto} | [{autor}](https://github.com/{autor}) | {enlace} | "
-                          f"**{num(d['ponderado'])}** | {num(mejora, 2, True)} % |")
+                          f"**{num(d['ponderado'])}** | {num(mejora, 2, True)} % | {estado(d)} |")
         partes += ["", "## Todos los envíos", "", tabla([d for d in envios.values() if not d["referencia"]], envios, verificados), ""]
     else:
-        partes += ["Todavía no hay envíos fusionados.", ""]
+        partes += ["Todavía no hay marcas válidas.", ""]
     partes += ["## Referencia", "", tabla(referencias, envios, verificados), ""]
     return "\n".join(partes)
 
@@ -110,7 +118,7 @@ def main():
     envios, fallos = cargar()
     if fallos:
         sys.exit("No se genera la tabla.\n" + "\n".join(fallos))
-    envios = aceptados(envios)
+    envios = incorporar(aceptados(envios), propuestas())
     if args.discord:
         args.discord.write_text(json.dumps(discord(envios), ensure_ascii=False), encoding="utf-8")
     verificados = set(json.loads((RAIZ / "verificados.json").read_text(encoding="utf-8")))

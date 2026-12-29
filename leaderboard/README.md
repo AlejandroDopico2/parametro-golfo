@@ -4,14 +4,20 @@ Se comparan propuestas de minigolfo con el mismo cómputo, los mismos datos y el
 
 ## Reglas
 
-- Cada persona conserva su BPB final más bajo entre todas las PR fusionadas en `main`. Los empates exactos comparten puesto. El baseline es solo una referencia.
+- Cada persona conserva su BPB final más bajo entre las PR abiertas y fusionadas, incluidas las encadenadas. Las abiertas son provisionales. Los borradores y las cerradas sin fusionar quedan fuera. Al reabrir se vuelve a calcular la marca. Los empates exactos comparten puesto. El baseline es solo una referencia.
 - Incluye en `autores` los usuarios de GitHub de todas las personas que participaron. Cada una recibe la misma marca. Se ignoran las mayúsculas y la arroba inicial.
 - La semana ISO (por ejemplo `2026-S53`) organiza las carpetas para conservar la compatibilidad con los envíos. No hay reinicios semanales.
 - Se aplican las [reglas del proyecto](../README.md#reglas), con 3 × 10¹⁷ FLOPs, el [dataset común](../README.md#datos) en su orden y el tokenizador oficial. El examen no se usa para entrenar ni para elegir datos.
-- Cada envío va en su propia PR y solo añade su carpeta. No edites `LEADERBOARD.md`.
+- Cada envío formal va en su propia PR y solo añade su carpeta. No edites `LEADERBOARD.md`.
 - Cada envío parte de una base (el baseline u otro envío ya fusionado) y dice qué cambia. Conviene un cambio por envío, porque así se sabe cuánto aporta cada uno.
 - Los pesos se publican en Hugging Face, en safetensors y con una carpeta por checkpoint (`ck_010` … `ck_100`), y el código se enlaza a un commit concreto.
 - Las PR se revisan y se fusionan a mano.
+
+## Experimentos en PR de código
+
+También puntúan las PR con un JSON final de lm-eval válido. Añade `results_ck_100.json` a la PR o enlaza la publicación de GitHub del autor o del proyecto que contiene ese archivo. Si hay réplicas, enlaza primero la principal. También se busca la publicación del fork del autor cuyo commit coincide con la PR cuando se incluye un resumen de entrenamiento. Para indicar coautores usa una línea `Autores: @usuario1, @usuario2` en la descripción. Por defecto se atribuye a quien abre la PR.
+
+El generador recalcula el BPB y muestra cuántos cortes hay si faltan evaluaciones intermedias. Las cifras del título o de una tabla por sí solas no puntúan. La revisión de pesos, datos y cómputo sigue siendo manual. Los agentes deben preparar el envío completo según [AGENTS.md](../AGENTS.md).
 
 ## Cómo enviar
 
@@ -49,7 +55,7 @@ python leaderboard/verificar.py leaderboard/envios/SEMANA/nombre
 
    Si el modelo trae código propio, el script se detiene. Léelo en la revisión declarada y repite con `--codigo-revisado`, sabiendo que se ejecuta en tu máquina sin aislamiento.
 
-3. Si coincide, fusiona a mano.
+3. Si coincide, registra la revisión. Reserva la fusión para cuando se decida el ganador.
 4. GitHub Actions regenera la tabla y actualiza el mensaje fijado en Discord. Comprueba el resultado en la pestaña Actions.
 5. Si repites un entrenamiento y obtienes un resultado parecido, añade `"SEMANA/nombre"` a `verificados.json` mediante una PR. La marca de reentrenamiento es independiente del puesto.
 
@@ -59,7 +65,7 @@ El código de un envío es de terceros, así que léelo antes de ejecutarlo.
 
 ## Publicación
 
-El [workflow](../.github/workflows/leaderboard.yml) se ejecuta en `main` y también se puede relanzar desde Actions. Necesita el historial completo, la CLI `gh` autenticada y el permiso de escritura de contenidos para actualizar solo `LEADERBOARD.md`. El generador comprueba qué PR fusionada en `main` introdujo la última versión de cada carpeta. Los cambios directos sin PR no puntúan.
+El [workflow](../.github/workflows/leaderboard.yml) se ejecuta en `main` y también se puede relanzar desde Actions. Necesita el historial completo, la CLI `gh` autenticada y el permiso de escritura de contenidos para actualizar solo `LEADERBOARD.md`. Al abrir, editar, actualizar, cerrar, reabrir o cambiar el estado de borrador de una PR, se lanza el generador de `main`. Cada hora se vuelven a buscar evaluaciones publicadas después. Solo se leen JSON, sin ejecutar código de las ramas propuestas. Los cambios directos sin PR no puntúan.
 
 Para previsualizar desde la raíz con un clon completo y `gh` autenticado, ejecuta `python leaderboard/generar.py --discord /tmp/minigolfo.json`. Esto escribe el Markdown y el JSON localmente. Solo el workflow publica. Discord muestra las primeras 20 personas y enlaza la tabla completa.
 
@@ -67,4 +73,4 @@ El entorno de GitHub `leaderboard` está limitado a la rama `main`. Su secreto `
 
 ### Resultados anteriores al formato común
 
-[H-Net](https://github.com/EduardGilM/parametro-golfo/releases/tag/hnet-minigolfo-s101) y [Cauce](https://github.com/EduardGilM/parametro-golfo/releases/tag/cauce-minigolfo-s101) de EduardGilM publicaron sus cinco evaluaciones en GitHub Releases. Los archivos de `anteriores/` conservan de cada `results_ck_*.json` solo los campos de evaluación extraídos con `preparar_envio.filtrar`. El generador los valida y recalcula el BPB cuando el resumen del entrenamiento entra en `main` por la PR correspondiente (#36 o #37). No descarga pesos ni ejecuta código de los participantes.
+[H-Net](https://github.com/EduardGilM/parametro-golfo/releases/tag/hnet-minigolfo-s101) y [Cauce](https://github.com/EduardGilM/parametro-golfo/releases/tag/cauce-minigolfo-s101) de EduardGilM publicaron sus cinco evaluaciones en GitHub Releases. Los archivos de `anteriores/` conservan de cada `results_ck_*.json` solo los campos de evaluación extraídos con `preparar_envio.filtrar`. Mientras las PR estén abiertas se consultan sus publicaciones. El generador usa las copias guardadas cuando el resumen del entrenamiento entra en `main` por la PR correspondiente (#36 o #37). No descarga pesos ni ejecuta código de los participantes.

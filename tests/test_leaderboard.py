@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT / "leaderboard"))
 import comun  # noqa: E402
 import generar  # noqa: E402
 import historico  # noqa: E402
+import propuestas  # noqa: E402
 import verificar  # noqa: E402
 
 BASE = ROOT / "leaderboard" / "referencia" / "baseline"
@@ -182,3 +183,51 @@ class HistoricoTest(unittest.TestCase):
                 self.envios[nombre] = d
         self.assertEqual(generar.clasificacion(self.envios)[0][2]["pr"], 36)
         self.assertEqual(len(generar.clasificacion(self.envios)), 1)
+
+
+class PropuestasTest(unittest.TestCase):
+    def setUp(self):
+        self.pr = dict(number=88, state="OPEN", isDraft=False, headRefOid="a" * 40,
+                       author={"login": "Ada"}, body="Autores: @Ada, Kai", rutas=["modelo/results_ck_100.json"])
+        self.final = comun.leer(BASE / "bpb/ck_100.json")
+        self.base = dict(comun.comprobar(BASE), clave="baseline", referencia=True)
+
+    def resultados(self, **cambios):
+        with patch("propuestas.descargar", side_effect=lambda url: self.final if "ck_100" in url else None):
+            return propuestas.incorporar({"baseline": self.base}, [{**self.pr, **cambios}])
+
+    def test_cierre_borrador_reapertura_y_fusion(self):
+        for estado, borrador, cuenta in [("OPEN", False, True), ("CLOSED", False, False),
+                                         ("OPEN", True, False), ("OPEN", False, True), ("MERGED", False, True)]:
+            datos = self.resultados(state=estado, isDraft=borrador)
+            self.assertEqual("pr-88" in datos, cuenta)
+            if cuenta:
+                self.assertEqual(datos["pr-88"]["provisional"], estado == "OPEN")
+                self.assertEqual([a for _, a, _ in generar.clasificacion(datos)], ["Ada", "Kai"])
+                for vista in [generar.generar(datos, set()), generar.discord(datos)["embeds"][0]["description"]]:
+                    self.assertIn("1/5 cortes", vista)
+                    self.assertEqual("Provisional" in vista, estado == "OPEN")
+
+    def test_puntuacion_inventada_o_examen_parcial_no_valen(self):
+        self.assertNotIn("pr-88", self.resultados(body="0,001 BPB", rutas=[]))
+        self.final["config"]["limit"] = 2
+        self.assertNotIn("pr-88", self.resultados())
+
+    def test_release_del_autor_y_no_de_otra_persona(self):
+        url = "https://github.com/Ada/parametro-golfo/releases/download/prueba-s101/ck_010.zip"
+        d = self.resultados(body=url, rutas=[])["pr-88"]
+        self.assertEqual(d["autores"], ["Ada"])
+        self.assertAlmostEqual(d["ponderado"], self.base["ponderado"])
+        self.assertNotIn("pr-88", self.resultados(body=url.replace("Ada", "Otra"), rutas=[]))
+
+    def test_envio_formal_en_rama_encadenada(self):
+        carpeta = "leaderboard/envios/2026-S53/prueba"
+        def datos(url):
+            if url.endswith("/envio.json"):
+                return dict(comun.leer(BASE / "envio.json"), nombre="prueba", base="baseline", autores=["Kai", "Lin"])
+            return comun.leer(BASE / "bpb" / url.split("/")[-1])
+        pr = dict(self.pr, rutas=[carpeta + "/envio.json"], baseRefName="experimento/otra")
+        with patch("propuestas.descargar", side_effect=datos):
+            d = propuestas.incorporar({"baseline": self.base}, [pr])["pr-88"]
+        self.assertEqual(d["autores"], ["Kai", "Lin"])
+        self.assertTrue(d["provisional"])
