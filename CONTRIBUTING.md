@@ -12,4 +12,6 @@ Si algún material tiene condiciones distintas, identifica su origen, licencia y
 2. Ejecuta las comprobaciones pertinentes y revisa el resultado, también si utilizaste herramientas de IA.
 3. Abre una PR con la [plantilla del repositorio](.github/PULL_REQUEST_TEMPLATE.md). Explica qué cambia, por qué y cómo lo verificaste.
 
+Los envíos a la clasificación de minigolfo siguen la [guía de envío](leaderboard/README.md) y usan la [plantilla de envío](.github/PULL_REQUEST_TEMPLATE/envio.md).
+
 No publiques credenciales, datos personales sin autorización ni información confidencial.

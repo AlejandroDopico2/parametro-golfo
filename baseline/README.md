@@ -61,7 +61,7 @@ BPB en el [examen v1.2](../evals/bpb_heldout/README.md) con `prefix_token_id=1`,
 | 375 M | 1,0736 | 1,2014 | 1,2596 | 1,3797 | 1,1976 |
 | **500 M** | **1,0491** | **1,1735** | **1,2297** | **1,3424** | **1,1688** |
 
-La ejecución usó 4 RTX 3090 y tardó 38 minutos (2,52 horas de GPU), a 220.044 tokens por segundo y con 11,12 GiB de VRAM por GPU. El resto de datos está en [resumen_minigolfo.json](resumen_minigolfo.json).
+Los [pesos de los cinco checkpoints](https://huggingface.co/rubenfb23/parametro-golfo-baseline) están en Hugging Face. La ejecución usó 4 RTX 3090 y tardó 38 minutos (2,52 horas de GPU), a 220.044 tokens por segundo y con 11,12 GiB de VRAM por GPU. El resto de datos está en [resumen_minigolfo.json](resumen_minigolfo.json).
 
 ### COPA
 
