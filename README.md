@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/banner.jpg" alt="Parámetro minigolfo, con don Quijote mirando un molino ante una luna en forma de pelota de golf" width="100%">
+
 # Parámetro golfo
 
 **Mismo cómputo, mismos datos y misma evaluación para comparar arquitecturas.**
