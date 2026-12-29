@@ -128,7 +128,7 @@ El minigolfo de referencia queda en **1,1688 de BPB ponderado**. Estos son sus c
 - [ ] Puntuación de referencia del golfo
 - [ ] Pesos de los checkpoints de referencia
 - [x] [Filtrado de documentos por 13-gramas antes de construir los bloques](evals/bpb_heldout/README.md#repetir-la-comprobación-de-contaminación)
-- [ ] URL de cada artículo de Wikipedia del examen, para la atribución
+- [x] URL de cada artículo de Wikipedia del examen, para la atribución
 - [ ] Forma de contar los FLOPs en arquitecturas que no sean un Transformer denso
 
 ## Licencia y contribuciones
