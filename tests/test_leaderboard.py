@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "leaderboard"))
 import comun  # noqa: E402
 import generar  # noqa: E402
+import verificar  # noqa: E402
 
 BASE = ROOT / "leaderboard" / "referencia" / "baseline"
 
@@ -74,6 +75,25 @@ class LeaderboardTest(unittest.TestCase):
         envios, fallos = generar.cargar()
         self.assertEqual(fallos, [])
         self.assertIn("baseline", envios)
+
+    def test_verificar_detecta_cifras_cambiadas(self):
+        declarado = {"es": 1.0, "ca": 1.1, "gl": 1.2, "eu": 1.3}
+        self.assertEqual(verificar.diferencias(declarado, {**declarado, "es": 1.0004}), [])
+        self.assertEqual(len(verificar.diferencias(declarado, {**declarado, "eu": 1.32})), 1)
+
+    def test_verificar_pone_el_tokenizador_oficial_y_rechaza_codigo(self):
+        modelo = self.tmp / "ck_100"
+        modelo.mkdir()
+        (modelo / "config.json").write_text("{}", encoding="utf-8")
+        (modelo / "tokenizer.json").write_text("otro", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "safetensors"):
+            verificar.preparar_modelo(modelo)
+        (modelo / "model.safetensors").write_bytes(b"")
+        verificar.preparar_modelo(modelo)
+        self.assertEqual((modelo / "tokenizer.json").read_bytes(), verificar.TOKENIZADOR.read_bytes())
+        (modelo / "config.json").write_text('{"auto_map": {}}', encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "código propio"):
+            verificar.preparar_modelo(modelo)
 
     def test_preparar_quita_las_rutas(self):
         evals = self.tmp / "eval"

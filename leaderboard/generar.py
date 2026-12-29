@@ -17,7 +17,7 @@ CABECERA = """# Leaderboard de minigolfo
 
 Generado con `python leaderboard/generar.py`. No lo edites a mano. BPB del último checkpoint en el examen v1.2, donde cuanto más bajo, mejor.
 
-«Δ base» es la diferencia con el envío sobre el que parte cada uno, así que mide lo que aportan sus cambios. «Verificado» significa que quien mantiene el proyecto ha repetido el resultado. El baseline tiene una sola semilla y todavía no sabemos qué diferencia de BPB se debe al azar.
+«Δ base» es la diferencia con el envío sobre el que parte cada uno, así que mide lo que aportan sus cambios. «Reentrenado» significa que quien mantiene el proyecto ha repetido el entrenamiento y le ha salido un resultado parecido. El baseline tiene una sola semilla y todavía no sabemos qué diferencia de BPB se debe al azar.
 """
 
 
@@ -56,7 +56,7 @@ def cargar():
 
 
 def tabla(filas, envios, verificados):
-    lineas = ["| # | Envío | BPB | ES | CA | GL | EU | Δ base | Qué aporta | Parámetros | FLOPs | Pesos | Verificado |",
+    lineas = ["| # | Envío | BPB | ES | CA | GL | EU | Δ base | Qué aporta | Parámetros | FLOPs | Pesos | Reentrenado |",
               "|---:|---|---:|---:|---:|---:|---:|---:|---|---:|---:|---|:---:|"]
     for puesto, d in enumerate(sorted(filas, key=lambda d: (d["ponderado"], d["clave"])), 1):
         base = envios.get(d.get("base"))
