@@ -6,7 +6,7 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent
 sys.path.insert(0, str(RAIZ.parent / "evals" / "bpb_heldout" / "tools"))
-from bpb_ponderado import PESOS, puntuar  # noqa: E402
+from bpb_ponderado import MANIFEST, PESOS, validar_bpb  # noqa: E402
 
 CORTES = ("ck_010", "ck_025", "ck_050", "ck_075", "ck_100")
 PRESUPUESTO = 3 * 10**17
@@ -23,6 +23,11 @@ def leer(ruta):
         return json.loads(ruta.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
         raise ValueError(f"no se pudo leer {ruta.name} ({error})") from error
+
+
+def puntuar(resultado):
+    """BPB de cada lengua, con las mismas comprobaciones que la puntuación oficial."""
+    return validar_bpb(resultado, leer(MANIFEST))
 
 
 def es_numero(x):
@@ -76,7 +81,7 @@ def comprobar(carpeta):
     for corte in CORTES:
         try:
             puntos[corte] = puntuar(leer(carpeta / "bpb" / f"{corte}.json"))
-        except (ValueError, SystemExit, AttributeError, TypeError) as error:
+        except (ValueError, AttributeError, TypeError) as error:
             fallos.append(f"{corte}: {error}")
     if fallos:
         raise ValueError("; ".join(fallos))
