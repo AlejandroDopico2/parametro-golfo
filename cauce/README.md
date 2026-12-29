@@ -2,6 +2,22 @@
 
 Cauce combina dos formas de predecir el siguiente token. Un Transformer propone una distribución sobre el vocabulario. Un puntero reparte probabilidad entre los tokens ya leídos del mismo documento. Una puerta aprendida mezcla las dos distribuciones. Si un nombre aparece varias veces, el puntero suma la masa de cada aparición.
 
+## Resultado de la semilla 101
+
+**1,0765 BPB ponderado a 500 M de tokens.** La diferencia frente al [GPT-98M de referencia](../baseline/README.md#resultados-del-minigolfo) es −0,0923 BPB (−7,90 %). Se comparan las dos recetas completas. Esta ejecución por sí sola no permite atribuir la mejora a un componente.
+
+| Corte y pesos | ES | CA | GL | EU | Cauce | GPT-98M | Δ | lm-eval |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| [10 %](https://github.com/EduardGilM/parametro-golfo/releases/download/cauce-minigolfo-s101/ck_010.zip) | 1,2408 | 1,4033 | 1,4605 | 1,6177 | 1,3926 | 1,8543 | −0,4617 | [JSON](https://github.com/EduardGilM/parametro-golfo/releases/download/cauce-minigolfo-s101/results_ck_010.json) |
+| [25 %](https://github.com/EduardGilM/parametro-golfo/releases/download/cauce-minigolfo-s101/ck_025.zip) | 1,1244 | 1,2702 | 1,3283 | 1,4737 | 1,2642 | 1,4128 | −0,1486 | [JSON](https://github.com/EduardGilM/parametro-golfo/releases/download/cauce-minigolfo-s101/results_ck_025.json) |
+| [50 %](https://github.com/EduardGilM/parametro-golfo/releases/download/cauce-minigolfo-s101/ck_050.zip) | 1,0727 | 1,1994 | 1,2572 | 1,3897 | 1,1983 | 1,2650 | −0,0667 | [JSON](https://github.com/EduardGilM/parametro-golfo/releases/download/cauce-minigolfo-s101/results_ck_050.json) |
+| [75 %](https://github.com/EduardGilM/parametro-golfo/releases/download/cauce-minigolfo-s101/ck_075.zip) | 1,0169 | 1,1350 | 1,1952 | 1,3140 | 1,1356 | 1,1976 | −0,0620 | [JSON](https://github.com/EduardGilM/parametro-golfo/releases/download/cauce-minigolfo-s101/results_ck_075.json) |
+| [100 %](https://github.com/EduardGilM/parametro-golfo/releases/download/cauce-minigolfo-s101/ck_100.zip) | 0,9688 | 1,0750 | 1,1316 | 1,2383 | 1,0765 | 1,1688 | −0,0923 | [JSON](https://github.com/EduardGilM/parametro-golfo/releases/download/cauce-minigolfo-s101/results_ck_100.json) |
+
+[Archivos de la ejecución](https://github.com/EduardGilM/parametro-golfo/releases/tag/cauce-minigolfo-s101) · [SHA-256 de las descargas](https://github.com/EduardGilM/parametro-golfo/releases/download/cauce-minigolfo-s101/SHA256SUMS) · [Resumen y hashes de los pesos](resumen_minigolfo.json)
+
+Una NVIDIA H200, 907,27 s de entrenamiento (0,2520 h de GPU), 551.103 tokens/s y 27,18 GiB de pico asignado por el proceso de entrenamiento. El cronómetro incluye compilación y guardados intermedios. La evaluación se solapó con el entrenamiento en la misma GPU. La medición termina tras la última actualización, antes del guardado y examen finales. El comparador usa el BPB sin redondear y resta la referencia publicada a cuatro decimales.
+
 ## Modelo y cómputo
 
 Son 12 capas de ancho 768, 12 cabezas de 64, RoPE, RMSNorm en la entrada de cada subcapa y en Q/K, y MLP ReLU² de 2.432. Cada capa puede recuperar el embedding inicial mediante una escala aprendida por canal. La salida proyecta el estado antes de usar la matriz de embeddings compartida.
