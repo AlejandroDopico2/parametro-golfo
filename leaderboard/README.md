@@ -17,11 +17,7 @@ Cada semana se comparan propuestas de minigolfo con el mismo cómputo, los mismo
 
 ```bash
 RUN=resultados/baseline/minigolfo/mi-idea-s101
-for c in ck_010 ck_025 ck_050 ck_075 ck_100; do
-  lm_eval --model hf --model_args pretrained=$RUN/$c,prefix_token_id=1 \
-    --tasks spanislm_bpb_heldout --include_path evals/bpb_heldout/tasks \
-    --batch_size auto --output_path resultados/eval-mi-idea/$c
-done
+python evals/bpb_heldout/tools/evaluar_ejecucion.py $RUN --salida resultados/eval-mi-idea
 ```
 
 2. Crea la carpeta del envío.
@@ -48,6 +44,8 @@ Si no usas `baseline/train.py`, no habrá `resumen.json` y esos campos se rellen
 ```bash
 python leaderboard/verificar.py leaderboard/envios/SEMANA/nombre
 ```
+
+   Si el modelo trae código propio, el script se detiene. Léelo en la revisión declarada y repite con `--codigo-revisado`, sabiendo que se ejecuta en tu máquina sin aislamiento.
 
 3. Si coincide, fusiona a mano.
 4. Regenera la tabla con `python leaderboard/generar.py` y súbela.

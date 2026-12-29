@@ -91,9 +91,13 @@ class LeaderboardTest(unittest.TestCase):
         (modelo / "model.safetensors").write_bytes(b"")
         verificar.preparar_modelo(modelo)
         self.assertEqual((modelo / "tokenizer.json").read_bytes(), verificar.TOKENIZADOR.read_bytes())
-        (modelo / "config.json").write_text('{"auto_map": {}}', encoding="utf-8")
+        (modelo / "config.json").write_text('{"auto_map": {"AutoConfig": "m.C"}}', encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "código propio"):
             verificar.preparar_modelo(modelo)
+        self.assertTrue(verificar.preparar_modelo(modelo, codigo_revisado=True))
+        (modelo / "config.json").write_text('{"auto_map": {"AutoConfig": "otro/repo--m.C"}}', encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "otro repositorio"):
+            verificar.preparar_modelo(modelo, codigo_revisado=True)
 
     def test_preparar_quita_las_rutas(self):
         evals = self.tmp / "eval"
