@@ -9,15 +9,15 @@ En el [examen v1.2](../evals/bpb_heldout/README.md), H-Net obtiene **1,0698 BPB 
 | FLOPs | Modelo | ES | CA | GL | EU | Ponderado | Δ frente al GPT |
 |---:|:---|---:|---:|---:|---:|---:|---:|
 | 10 % | GPT-98M | 1,6533 | 1,8592 | 1,9561 | 2,1495 | 1,8543 | — |
-| 10 % | H-Net | 1,2319 | 1,3873 | 1,4455 | 1,5925 | 1,3778 | −0,4765 |
+| 10 % | [H-Net](https://github.com/EduardGilM/parametro-golfo/releases/download/hnet-minigolfo-s101/ck_010.zip) · [JSON](https://github.com/EduardGilM/parametro-golfo/releases/download/hnet-minigolfo-s101/results_ck_010.json) | 1,2319 | 1,3873 | 1,4455 | 1,5925 | 1,3778 | −0,4765 |
 | 25 % | GPT-98M | 1,2605 | 1,4199 | 1,4866 | 1,6364 | 1,4128 | — |
-| 25 % | H-Net | 1,1119 | 1,2544 | 1,3087 | 1,4485 | 1,2471 | −0,1657 |
+| 25 % | [H-Net](https://github.com/EduardGilM/parametro-golfo/releases/download/hnet-minigolfo-s101/ck_025.zip) · [JSON](https://github.com/EduardGilM/parametro-golfo/releases/download/hnet-minigolfo-s101/results_ck_025.json) | 1,1119 | 1,2544 | 1,3087 | 1,4485 | 1,2471 | −0,1657 |
 | 50 % | GPT-98M | 1,1342 | 1,2703 | 1,3304 | 1,4559 | 1,2650 | — |
-| 50 % | H-Net | 1,0582 | 1,1836 | 1,2406 | 1,3670 | 1,1815 | −0,0835 |
+| 50 % | [H-Net](https://github.com/EduardGilM/parametro-golfo/releases/download/hnet-minigolfo-s101/ck_050.zip) · [JSON](https://github.com/EduardGilM/parametro-golfo/releases/download/hnet-minigolfo-s101/results_ck_050.json) | 1,0582 | 1,1836 | 1,2406 | 1,3670 | 1,1815 | −0,0835 |
 | 75 % | GPT-98M | 1,0736 | 1,2014 | 1,2596 | 1,3797 | 1,1976 | — |
-| 75 % | H-Net | 1,0046 | 1,1213 | 1,1798 | 1,2940 | 1,1208 | −0,0768 |
+| 75 % | [H-Net](https://github.com/EduardGilM/parametro-golfo/releases/download/hnet-minigolfo-s101/ck_075.zip) · [JSON](https://github.com/EduardGilM/parametro-golfo/releases/download/hnet-minigolfo-s101/results_ck_075.json) | 1,0046 | 1,1213 | 1,1798 | 1,2940 | 1,1208 | −0,0768 |
 | 100 % | GPT-98M | 1,0491 | 1,1735 | 1,2297 | 1,3424 | 1,1688 | — |
-| 100 % | H-Net | 0,9625 | 1,0689 | 1,1251 | 1,2299 | 1,0698 | −0,0990 |
+| 100 % | [H-Net](https://github.com/EduardGilM/parametro-golfo/releases/download/hnet-minigolfo-s101/ck_100.zip) · [JSON](https://github.com/EduardGilM/parametro-golfo/releases/download/hnet-minigolfo-s101/results_ck_100.json) | 0,9625 | 1,0689 | 1,1251 | 1,2299 | 1,0698 | −0,0990 |
 
 Menos bits por byte indica mejor predicción. El BPB ponderado suma el 40 % del valor de ES y el 20 % de cada uno de CA, GL y EU. Para H-Net se usan los valores sin redondear. Δ resta el BPB ponderado del GPT publicado con cuatro decimales. Los cortes corresponden a los pasos 391, 976, 1.953, 2.930 y 3.906. Se mantuvo la configuración fija al recibir los resultados. El criterio es el último corte. Los cinco puntos de referencia corresponden al GPT publicado, sin volver a entrenarlo.
 
@@ -26,6 +26,12 @@ En los cortes del 10 % y el 100 % también se recalculó el BPB por separado sum
 La ejecución en una A100 tardó 47,7 minutos (0,795 horas de GPU). El entrenador registró 174.644 tokens/s y 16,98 GiB asignados como máximo. Esa duración incluye la compilación, las escrituras y el tiempo compartido con las evaluaciones intermedias. Las evaluaciones y la descarga de pesos se contabilizan aparte del presupuesto de FLOPs de entrenamiento.
 
 En una prueba local de carga, la suma de las probabilidades en CPU se desvió hasta 1,04 × 10⁻⁵ de la unidad con softmax en FP32. Al normalizar la salida en doble precisión, la diferencia máxima respecto a calcular la mezcla directamente en FP64 fue de 2,95 × 10⁻⁸ por probabilidad. El examen se ejecutó en la A100 con el evaluador del repositorio.
+
+## Pesos y resultados
+
+Los [archivos de la ejecución](https://github.com/EduardGilM/parametro-golfo/releases/tag/hnet-minigolfo-s101) incluyen los cinco modelos de Hugging Face, el [estado del optimizador](https://github.com/EduardGilM/parametro-golfo/releases/download/hnet-minigolfo-s101/resume.pt) y las [sumas SHA-256](https://github.com/EduardGilM/parametro-golfo/releases/download/hnet-minigolfo-s101/SHA256SUMS). El [paquete de evidencias](https://github.com/EduardGilM/parametro-golfo/releases/download/hnet-minigolfo-s101/evidencias.zip) contiene los JSON originales de lm-eval, el registro de los 3.906 pasos y el verificador. Una vez extraído el paquete, ejecuta `python verificar.py --solo-metricas` para comprobar los cinco cortes sin descargar los pesos.
+
+Para evaluar un modelo, descomprime el ZIP del corte en `resultados/hnet/mini-s101/`. Cada archivo contiene una carpeta `ck_XXX` con los pesos, el tokenizador y el código de carga. El [resumen](resumen_minigolfo.json) conserva las huellas del código y los datos usados en el entrenamiento.
 
 ## Qué se ha entrenado
 
