@@ -54,6 +54,15 @@ En documentos largos, [lm-eval 0.4.13](https://github.com/EleutherAI/lm-evaluati
 
 Usa una carpeta nueva por checkpoint. Si contiene varios resultados, pasa al agregador la ruta del JSON concreto. El agregador valida la versión y los recuentos `original` y `effective` de `n-samples` frente al manifiesto de las cuatro lenguas antes de aplicar los [pesos oficiales](../../README.md#reglas). Las pruebas parciales con `--limit` o `--samples` no sirven como puntuación.
 
+Para evaluar de una vez los cinco checkpoints (`ck_010` .. `ck_100`) de un entrenamiento en subcarpetas separadas, con verificación previa del tokenizador oficial, reanudación automática y resumen en `evolucion_bpb.json` y `tabla_bpb.md`:
+
+```bash
+python evals/bpb_heldout/tools/evaluar_ejecucion.py resultados/baseline/minigolfo/base-s101 \
+  --salida resultados/eval-base-s101
+```
+
+Admite `--dry-run` (muestra los comandos sin ejecutar), `--log-samples` (guarda y verifica los 4 JSONL de muestras por corte), `--forzar` (re-evalúa en carpeta temporal y sustituye solo si valida), `--model-args-extra` (lista blanca de opciones de ejecución como `dtype` o `trust_remote_code`) y `--solo-resumen` (valida salidas previas y regenera el resumen).
+
 ## Repetir la comprobación de contaminación
 
 El [constructor del dataset](https://huggingface.co/datasets/rubenfb23/parametro-golfo-train/blob/afaac338583a34e7437504a26f2bfb12f7424285/build.py#L157-L184) compara los documentos con la unión de los 13-gramas de las cuatro lenguas antes de empaquetarlos. El [manifiesto de entrenamiento](https://huggingface.co/datasets/rubenfb23/parametro-golfo-train/blob/afaac338583a34e7437504a26f2bfb12f7424285/manifest.json) registra 3.012 descartes por ese motivo.
