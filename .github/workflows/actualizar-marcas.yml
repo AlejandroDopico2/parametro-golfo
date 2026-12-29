@@ -1,19 +1,14 @@
 name: Avisar de cambios en las marcas
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, synchronize, reopened, ready_for_review, converted_to_draft, closed]
 
-permissions:
-  actions: write
+permissions: {}
 
 jobs:
-  actualizar:
-    if: github.repository == 'cervanteslabs/parametro-golfo'
+  avisar:
     runs-on: ubuntu-latest
     steps:
-      # Las PR encadenadas pueden tener otra base. Solo main puede publicar.
-      - name: Lanzar el generador de main sin descargar la rama de la PR
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run leaderboard.yml --ref main --repo cervanteslabs/parametro-golfo
+      # La publicación se ejecuta en main sin descargar artefactos de la PR.
+      - run: echo "Recalcular las marcas desde main"
