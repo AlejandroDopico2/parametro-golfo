@@ -16,7 +16,7 @@ Castellano · Català · Galego · Euskara
 
 If you are an AI agent, read [AGENTS.md](AGENTS.md) first.
 
-Parámetro golfo es un proyecto abierto de SpaniSLM para comparar arquitecturas de modelos de lenguaje pequeños en igualdad de condiciones. Los datos, el tokenizador, el examen y el código del [baseline](#baseline) ya están disponibles, y el resto está en [pendiente](#pendiente).
+Parámetro golfo es un proyecto abierto de CervantesLabs para comparar arquitecturas de modelos de lenguaje pequeños en igualdad de condiciones. Los datos, el tokenizador, el examen y el código del [baseline](#baseline) ya están disponibles, y el resto está en [pendiente](#pendiente).
 
 ## Reglas
 
@@ -68,7 +68,7 @@ En cada lengua, el 80 % es [FineWeb-2](https://huggingface.co/datasets/HuggingFa
 Evalúa un modelo causal de Hugging Face que use el [tokenizador oficial](tokenizer/spanislm-16k-baseline/README.md). Probado con Python 3.12, Linux y GPU NVIDIA.
 
 ```bash
-git clone https://github.com/SpaniSLM/parametro-golfo.git
+git clone https://github.com/QuijoteResearch/parametro-golfo.git
 cd parametro-golfo
 python3 -m venv .venv && . .venv/bin/activate
 python -m pip install 'lm_eval[hf]==0.4.13' 'transformers>=4.57,<5' 'datasets<4.5' torch
@@ -79,13 +79,15 @@ lm_eval --model hf --model_args pretrained=RUTA_DEL_MODELO,prefix_token_id=1 \
 python evals/bpb_heldout/tools/bpb_ponderado.py resultados/NOMBRE
 ```
 
-`prefix_token_id` es el token que el modelo vio delante de cada documento al entrenar. En este dataset cada documento termina en `<eos>` y `<bos>` no aparece, así que es 1. Las verificaciones y el resto de detalles están en [AGENTS.md](AGENTS.md).
+`prefix_token_id` es el token que el modelo vio delante de cada documento al entrenar. En este dataset cada documento termina en `<eos>` y `<bos>` no aparece, así que es 1. Usa una carpeta nueva por checkpoint. Las verificaciones y el resto de detalles están en [AGENTS.md](AGENTS.md).
 
 ### El examen
 
 Son 600 documentos de boletines oficiales (BOE, DOGC, DOG y BOPV) y artículos recientes de Wikipedia. No salen de FineWeb-2 ni de FineWiki, están congelados con sha256 y no se pueden usar para entrenar. Consulta la [guía de evaluación](evals/bpb_heldout/README.md) y el [manifiesto](evals/bpb_heldout/data/manifest.json).
 
 ## Baseline
+
+<img src="assets/banner.jpg" alt="Parámetro minigolfo, con don Quijote mirando un molino ante una luna en forma de pelota de golf" width="100%">
 
 Es el modelo de referencia que hay que mejorar. Las propuestas pueden usar otra arquitectura y otro entrenamiento dentro de las reglas.
 
@@ -104,7 +106,7 @@ Con el entorno de [Empezar](#empezar), este comando descarga los datos y entrena
 torchrun --nproc_per_node=4 baseline/train.py
 ```
 
-El detalle de la arquitectura y del entrenamiento está en [baseline/](baseline/README.md).
+El minigolfo guarda sus resultados en `resultados/baseline/minigolfo/base-s101/`. Con `--etapa golfo` se guardan en `resultados/baseline/golfo/base-s101/`. La [guía del baseline](baseline/README.md#ejecutar) explica cómo separar variantes y semillas y reanudar una ejecución.
 
 ### Puntuación a mejorar
 
@@ -125,14 +127,14 @@ El minigolfo de referencia queda en **1,1688 de BPB ponderado**. Estos son sus c
 - [x] [Puntuación de referencia del minigolfo](#puntuación-a-mejorar), con su configuración
 - [ ] Puntuación de referencia del golfo
 - [ ] Pesos de los checkpoints de referencia
-- [x] Control de 13-gramas (ninguno de los 2.000.000 de bloques comparte alguno con el examen)
+- [x] [Filtrado de documentos por 13-gramas antes de construir los bloques](evals/bpb_heldout/README.md#repetir-la-comprobación-de-contaminación)
 - [ ] URL de cada artículo de Wikipedia del examen, para la atribución
 - [ ] Forma de contar los FLOPs en arquitecturas que no sean un Transformer denso
 
 ## Licencia y contribuciones
 
-**El proyecto se distribuye bajo Apache-2.0. Al contribuir, aceptas el CLA: en la máxima medida permitida por la ley, cedes a SpaniSLM los derechos económicos sobre tu aportación para integrarla en el proyecto.**
+El código se publica bajo [Apache-2.0](LICENSE). Conservas los derechos sobre tus aportaciones, que se incorporan por defecto bajo la misma licencia.
 
-Antes de participar, lee la [licencia](LICENSE), las [condiciones de contribución](CONTRIBUTING.md) y el [CLA](CLA.md). La participación es voluntaria y no remunerada, salvo acuerdo escrito. Los documentos no garantizan que nunca pueda existir una reclamación judicial, y el CLA es una plantilla pendiente de revisión jurídica.
+Consulta [cómo contribuir](CONTRIBUTING.md) y, si usas un agente para abrir la PR, las [instrucciones para agentes](AGENTS.md).
 
 Los datos de terceros conservan su licencia y su atribución. FineWeb-2 usa ODC-BY, FineWiki y los textos de Wikipedia usan CC BY-SA 4.0 (FineWiki también GFDL), y los boletines oficiales son textos excluidos de propiedad intelectual (art. 13 TRLPI).

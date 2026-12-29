@@ -14,67 +14,26 @@ lengua y en el agregado. Si empatan en Mini se informa de cada posible elección
 """
 import argparse
 import json
-import math
 from decimal import Decimal, DecimalException
 from itertools import combinations
 from pathlib import Path
 
-from bpb_ponderado import PESOS
+from bpb_ponderado import MANIFEST, PESOS, validar_bpb
 
 MINI = "Mini 100%"
 CORTE = "Golfo 25%"
 FINAL = "Golfo 100%"
-MANIFIESTO = Path(__file__).resolve().parents[1] / "data" / "manifest.json"
-
-
-def prefijo_valido(argumentos):
-    """lm-eval admite un diccionario o una lista de argumentos separados por comas."""
-    if isinstance(argumentos, dict):
-        valor = argumentos.get("prefix_token_id")
-        return type(valor) is int and valor == 1
-    if isinstance(argumentos, str):
-        campos = (campo.partition("=") for campo in argumentos.strip().split(","))
-        prefijos = [v.strip() for k, _, v in campos if k == "prefix_token_id"]
-        return prefijos == ["1"]
-    return False
-
-
-def puntuaciones(datos, examen):
-    config = datos["config"]
-    if config.get("limit") is not None:
-        raise ValueError("evaluación parcial (--limit)")
-    if not prefijo_valido(config.get("model_args")):
-        raise ValueError("se requiere prefix_token_id=1")
-
-    version = examen["version"].split("-", 1)[0].removeprefix("v")
-    bpb = {}
-    for lengua in PESOS:
-        tarea = f"spanislm_bpb_{lengua}"
-        if str(datos["versions"][tarea]) != version:
-            raise ValueError(f"{tarea}: se esperaba la versión {version}")
-
-        total = examen["languages"][lengua]["n_docs"]
-        muestras = datos["n-samples"][tarea]
-        if muestras["original"] != total or muestras["effective"] != total:
-            raise ValueError(f"{tarea}: se esperaban {total} documentos originales y evaluados")
-
-        valor = datos["results"][tarea]["bits_per_byte,none"]
-        if type(valor) not in (int, Decimal) or not math.isfinite(valor) or valor < 0:
-            raise ValueError(f"{tarea}: BPB inválido")
-        bpb[lengua] = Decimal(valor)
-
-    bpb["global"] = sum(Decimal(str(peso)) * bpb[lang] for lang, peso in PESOS.items())
-    return bpb
 
 
 def leer_resultado(ruta, examen):
     try:
         datos = json.loads(ruta.read_text(encoding="utf-8"), parse_float=Decimal)
-        return puntuaciones(datos, examen)
-    except KeyError as error:
-        raise ValueError(f"{ruta}: falta el campo {error}") from error
-    except (AttributeError, TypeError, ValueError, OverflowError, DecimalException) as error:
-        raise ValueError(f"{ruta}: resultado inválido ({error})") from error
+        bpb = validar_bpb(datos, examen)
+    except (ValueError, OverflowError, DecimalException) as error:
+        raise ValueError(f"{ruta}: {error}") from error
+
+    bpb["global"] = sum(Decimal(str(peso)) * bpb[lang] for lang, peso in PESOS.items())
+    return bpb
 
 
 def puestos(valores):
@@ -100,7 +59,7 @@ def perdidas(mini, golfo):
 
 
 def cargar(filas, cortes):
-    examen = json.loads(MANIFIESTO.read_text(encoding="utf-8"))
+    examen = json.loads(MANIFEST.read_text(encoding="utf-8"))
     datos = {c: {} for c in cortes}
     usados = set()
     for nombre, *rutas in filas:
@@ -141,7 +100,7 @@ def informe(datos):
 
         for a, b in combinations(datos, 2):
             pares = inversiones(valores[a], valores[b])
-            print(f"Inversiones {a} → {b} ({len(pares)})")
+            print(f"Inversiones {a} -> {b} ({len(pares)})")
             for primero, segundo in pares:
                 print(f"  {segundo} adelanta a {primero}")
 

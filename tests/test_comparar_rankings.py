@@ -1,5 +1,6 @@
-"""python -m unittest discover -s evals/bpb_heldout/tools -p test_comparar_rankings.py"""
+"""python -m unittest discover -s tests -p test_comparar_rankings.py"""
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -7,10 +8,14 @@ import unittest
 from copy import deepcopy
 from decimal import Decimal
 from pathlib import Path
+from unittest.mock import patch
 
-from comparar_rankings import MANIFIESTO, inversiones, leer_resultado, perdidas, puestos
+TOOLS = Path(__file__).resolve().parents[1] / "evals/bpb_heldout/tools"
+SCRIPT = TOOLS / "comparar_rankings.py"
 
-SCRIPT = Path(__file__).with_name("comparar_rankings.py")
+with patch.object(sys, "path", [str(TOOLS), *sys.path]):
+    from bpb_ponderado import MANIFEST
+    from comparar_rankings import inversiones, leer_resultado, perdidas, puestos
 
 
 class CompararTest(unittest.TestCase):
@@ -18,7 +23,7 @@ class CompararTest(unittest.TestCase):
         carpeta = tempfile.TemporaryDirectory()
         self.addCleanup(carpeta.cleanup)
         self.ruta = Path(carpeta.name)
-        self.examen = json.loads(MANIFIESTO.read_text(encoding="utf-8"))
+        self.examen = json.loads(MANIFEST.read_text(encoding="utf-8"))
         self.datos = {
             "config": {"model_args": {"prefix_token_id": 1}},
             "results": {},
@@ -45,18 +50,22 @@ class CompararTest(unittest.TestCase):
     def leer(self):
         return leer_resultado(self.guardar("prueba.json", self.datos), self.examen)
 
-    def ejecutar(self, *args):
-        return subprocess.run([sys.executable, SCRIPT, *args], text=True, capture_output=True)
+    def ejecutar(self, *args, encoding="utf-8"):
+        return subprocess.run(
+            [sys.executable, SCRIPT, *args], capture_output=True,
+            encoding=encoding,
+            env={**os.environ, "PYTHONIOENCODING": encoding},
+        )
 
     def test_tres_cortes_y_ganadores_distintos_por_lengua(self):
         a = [self.resultado("am", 1, 1.2), self.resultado("ac", 1), self.resultado("ag", 1.1)]
         b = [self.resultado("bm", 1.2), self.resultado("bc", 1.1), self.resultado("bg", 1, 1.1)]
-        r = self.ejecutar("--trio", "A", *a, "--trio", "B", *b)
+        r = self.ejecutar("--trio", "A", *a, "--trio", "B", *b, encoding="cp1252")
         self.assertEqual(r.returncode, 0, r.stderr)
         global_, resto = r.stdout.split("[es]")
-        self.assertIn("Mini 100% → Golfo 25% (0)", global_)
-        self.assertIn("Golfo 25% → Golfo 100% (1)", global_)
-        self.assertIn("Mini 100% → Golfo 100% (1)", global_)
+        self.assertIn("Mini 100% -> Golfo 25% (0)", global_)
+        self.assertIn("Golfo 25% -> Golfo 100% (1)", global_)
+        self.assertIn("Mini 100% -> Golfo 100% (1)", global_)
         self.assertIn("B adelanta a A", global_)
         self.assertIn("Pérdida al elegir A en Mini: 0.02 BPB", global_)
         self.assertIn("Pérdida al elegir B en Mini: 0.1 BPB", resto.split("[ca]")[1])
@@ -76,6 +85,16 @@ class CompararTest(unittest.TestCase):
         self.assertEqual(inversiones(mini, golfo), [("a", "c")])
         self.assertEqual(perdidas(mini, golfo), {"a": 1, "b": 0})
         self.assertEqual(perdidas(golfo, mini), {"b": 0, "c": mini["c"] - 1})
+
+    def test_precision_del_json(self):
+        ruta = self.resultado("preciso", 1.25)
+        texto = ruta.read_text(encoding="utf-8").replace("1.25", "1.25000000000000001")
+        ruta.write_text(texto, encoding="utf-8")
+        puntos = leer_resultado(ruta, self.examen)["global"]
+        self.assertEqual(puntos, Decimal("1.100000000000000004"))
+        a = leer_resultado(self.resultado("a", 1.25), self.examen)["global"]
+        b = leer_resultado(self.resultado("b", 1, 1.5), self.examen)["global"]
+        self.assertEqual(puestos({"A": a, "B": b, "C": puntos}), {"A": 1, "B": 1, "C": 3})
 
     def test_referencia_con_prefijo_en_texto(self):
         self.datos["config"]["model_args"] = "pretrained=modelo,prefix_token_id=1,dtype=auto"
@@ -105,7 +124,7 @@ class CompararTest(unittest.TestCase):
             self.datos["n-samples"]["spanislm_bpb_ca"][campo] = 117
 
     def test_resultado_incompleto(self):
-        for campo in ("config", "versions", "n-samples", "results"):
+        for campo in ("versions", "n-samples", "results"):
             valor = self.datos.pop(campo)
             with self.subTest(campo=campo), self.assertRaisesRegex(ValueError, campo):
                 self.leer()

@@ -2,6 +2,10 @@
 
 Lee antes las [reglas](README.md). Todos los comandos se ejecutan desde la raíz del repositorio y se han probado con Python 3.12 en Linux con GPU NVIDIA.
 
+## Contribuciones
+
+Lee [CONTRIBUTING.md](CONTRIBUTING.md) antes de proponer cambios. Usa la [plantilla de PR](.github/PULL_REQUEST_TEMPLATE.md) también desde la CLI o la API. Indica qué comprobaciones ejecutaste y conserva las atribuciones del material de terceros.
+
 ## Preparar el entorno
 
 ```bash
@@ -20,6 +24,8 @@ python evals/bpb_heldout/tools/verify_bpb_heldout.py
 ```
 
 El primero debe imprimir `Tokenizador verificado` y el segundo `RESULTADO: ok`.
+
+Para comprobar la evaluación y la reanudación sin GPU ni descarga de datos, ejecuta `python -m unittest discover -s tests -v`.
 
 ## Datos
 
@@ -40,11 +46,11 @@ Para el golfo, cambia el patrón por `'data/*'`. Cada fila tiene 1.001 tokens. L
 ## Entrenar el baseline
 
 ```bash
-torchrun --nproc_per_node=4 baseline/train.py                  # minigolfo
-torchrun --nproc_per_node=4 baseline/train.py --etapa golfo
+torchrun --nproc_per_node=4 baseline/train.py                # resultados/baseline/minigolfo/base-s101/
+torchrun --nproc_per_node=4 baseline/train.py --etapa golfo  # resultados/baseline/golfo/base-s101/
 ```
 
-El script descarga el dataset por sí mismo, así que la descarga manual de arriba no hace falta para entrenar el baseline. Para comprobar que funciona sin entrenar entero, usa `--pasos 40 --salida resultados/prueba`. La [guía del baseline](baseline/README.md) explica las salidas.
+El script descarga el dataset por sí mismo. Para una prueba corta, añade `--pasos 40`. La ruta por defecto separa etapa, variante, semilla y pruebas cortas. Para reanudar, repite el comando original. La [guía del baseline](baseline/README.md#ejecutar) explica cómo usar `--variante`, `--semilla` y `--salida`.
 
 La referencia del minigolfo es 1,1688 de BPB ponderado, con los detalles en la [guía del baseline](baseline/README.md). El golfo todavía no tiene puntuación de referencia, así que no la inventes.
 
@@ -61,9 +67,9 @@ lm_eval --model hf --model_args pretrained=RUTA_DEL_MODELO,prefix_token_id=1 \
 python evals/bpb_heldout/tools/bpb_ponderado.py resultados/NOMBRE
 ```
 
-Para probar que todo carga, añade `--limit 2` al primer comando y usa otra carpeta de salida. Una prueba parcial no es una puntuación y `bpb_ponderado.py` la rechaza.
+Usa una carpeta de salida nueva por checkpoint. Para probar que todo carga, añade `--limit 2` al primer comando y usa otra carpeta de salida. El agregador exige `prefix_token_id=1` en `config.model_args` y rechaza las ejecuciones con `--limit` y los subconjuntos de `--samples` con recuentos incompletos.
 
-lm-eval parte los documentos largos en ventanas sin solape del tamaño de `max_position_embeddings`.
+lm-eval puntúa cada token una sola vez. En documentos largos, reutiliza tokens anteriores como contexto si la última ventana queda incompleta. Con ventanas de 1.000 tokens, como en el baseline, se reutiliza contexto en 419 de los 600 documentos de la v1.2.
 
 ## Qué se puede cambiar
 
