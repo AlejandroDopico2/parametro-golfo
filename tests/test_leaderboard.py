@@ -1,0 +1,96 @@
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "leaderboard"))
+import comun  # noqa: E402
+import generar  # noqa: E402
+
+BASE = ROOT / "leaderboard" / "referencia" / "baseline"
+
+
+class LeaderboardTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.envio = self.tmp / "prueba"
+        shutil.copytree(BASE, self.envio)
+        self.cambiar(nombre="prueba")
+
+    def cambiar(self, **campos):
+        ruta = self.envio / "envio.json"
+        d = json.loads(ruta.read_text(encoding="utf-8"))
+        d.update(campos)
+        ruta.write_text(json.dumps(d), encoding="utf-8")
+
+    def falla(self, texto):
+        with self.assertRaisesRegex(ValueError, texto):
+            comun.comprobar(self.envio)
+
+    def test_baseline_publicado(self):
+        self.assertAlmostEqual(comun.comprobar(BASE)["ponderado"], 1.1688, places=4)
+
+    def test_campo_sin_rellenar(self):
+        self.cambiar(aporta="RELLENAR en una frase")
+        self.falla("aporta")
+
+    def test_presupuesto(self):
+        self.cambiar(flops=4 * 10**17)
+        self.falla("presupuesto")
+
+    def test_flops_por_debajo_de_6nd(self):
+        self.cambiar(flops=10**17)
+        self.falla("menores que")
+
+    def test_evaluacion_parcial(self):
+        ruta = self.envio / "bpb" / "ck_100.json"
+        d = json.loads(ruta.read_text(encoding="utf-8"))
+        d["config"]["limit"] = 2
+        ruta.write_text(json.dumps(d), encoding="utf-8")
+        self.falla("parcial")
+
+    def test_falta_un_checkpoint(self):
+        (self.envio / "bpb" / "ck_050.json").unlink()
+        self.falla("ck_050")
+
+    def test_la_tabla_ordena_y_escapa(self):
+        base = {**comun.comprobar(BASE), "clave": "baseline", "referencia": True}
+        otro = {**base, "clave": "2027-S01/otro", "nombre": "otro", "referencia": False, "semana": "2027-S01",
+                "base": "baseline", "ponderado": base["ponderado"] - 0.01, "aporta": "a | b\n<img> @alguien"}
+        texto = generar.generar({"baseline": base, "2027-S01/otro": otro}, set())
+        filas = [l for l in texto.splitlines() if l.startswith("| 1 ") or l.startswith("| 2 ")]
+        self.assertIn("otro", filas[0])
+        self.assertIn("-0,0100", filas[0])
+        self.assertIn(r"a \| b \<img\>", filas[0])
+        self.assertNotIn(" @alguien", filas[0])
+
+    def test_entradas_publicadas_validas(self):
+        envios, fallos = generar.cargar()
+        self.assertEqual(fallos, [])
+        self.assertIn("baseline", envios)
+
+    def test_preparar_quita_las_rutas(self):
+        evals = self.tmp / "eval"
+        for corte in comun.CORTES:
+            d = json.loads((BASE / "bpb" / f"{corte}.json").read_text(encoding="utf-8"))
+            d["config"]["model_args"] = {"pretrained": "/home/alguien/modelo", "prefix_token_id": 1}
+            d["pretty_env_info"] = "datos del entorno"
+            (evals / corte).mkdir(parents=True)
+            (evals / corte / "results_1.json").write_text(json.dumps(d), encoding="utf-8")
+        salida = self.tmp / "nuevo"
+        subprocess.run([sys.executable, str(ROOT / "leaderboard" / "preparar_envio.py"), "--nombre", "nuevo",
+                        "--run", str(self.tmp), "--eval", str(evals), "--salida", str(salida)],
+                       check=True, capture_output=True)
+        todo = "".join(p.read_text(encoding="utf-8") for p in salida.rglob("*.json"))
+        self.assertNotIn("/home/alguien", todo)
+        self.assertNotIn("datos del entorno", todo)
+
+
+if __name__ == "__main__":
+    unittest.main()

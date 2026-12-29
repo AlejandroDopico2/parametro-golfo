@@ -26,23 +26,8 @@ def has_eos_prefix(model_args):
     return False
 
 
-def main():
-    if len(sys.argv) != 2:
-        sys.exit(__doc__)
-    p = Path(sys.argv[1])
-    if p.is_dir():
-        found = list(p.rglob("results_*.json"))
-        if not found:
-            sys.exit(f"No hay results_*.json en {p}")
-        if len(found) > 1:
-            sys.exit("Varios resultados en la carpeta. Indica el JSON del checkpoint concreto.")
-        p = found[0]
-    try:
-        r = json.loads(p.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        sys.exit(f"No se pudo leer {p}: {exc}")
-    if not isinstance(r, dict) or not isinstance(r.get("config", {}), dict):
-        sys.exit("Se esperaba un JSON de resultados de lm-eval.")
+def puntuar(r):
+    """Comprueba un resultado de lm-eval y devuelve el BPB de cada lengua."""
     config = r.get("config", {})
     if config.get("limit") is not None:
         sys.exit("Ejecución parcial (--limit). No es una puntuación.")
@@ -67,6 +52,27 @@ def main():
         if type(score) not in (int, float) or not math.isfinite(score) or score < 0:
             sys.exit(f"{task}: BPB ausente o inválido.")
         bpb[lang] = score
+    return bpb
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    p = Path(sys.argv[1])
+    if p.is_dir():
+        found = list(p.rglob("results_*.json"))
+        if not found:
+            sys.exit(f"No hay results_*.json en {p}")
+        if len(found) > 1:
+            sys.exit("Varios resultados en la carpeta. Indica el JSON del checkpoint concreto.")
+        p = found[0]
+    try:
+        r = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        sys.exit(f"No se pudo leer {p}: {exc}")
+    if not isinstance(r, dict) or not isinstance(r.get("config", {}), dict):
+        sys.exit("Se esperaba un JSON de resultados de lm-eval.")
+    bpb = puntuar(r)
     for lang, x in bpb.items():
         print(f"{lang}: {x:.4f}")
     print(f"ponderado: {sum(PESOS[l] * bpb[l] for l in PESOS):.4f}")

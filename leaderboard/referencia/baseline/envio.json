@@ -1,0 +1,49 @@
+{
+ "nombre": "baseline",
+ "autores": [
+  "rubenfb23"
+ ],
+ "semana": "2026-S53",
+ "base": "",
+ "aporta": "Modelo de referencia, un GPT denso de 12 capas",
+ "cambios": [
+  "Punto de partida para comparar"
+ ],
+ "codigo": "https://github.com/cervanteslabs/parametro-golfo/tree/23154fc/baseline",
+ "pesos": {
+  "repo": "rubenfb23/parametro-golfo-baseline",
+  "revision": "c189f59ea71dba6ea6024bca417bad80d575182a"
+ },
+ "parametros": {
+  "totales": 97638912,
+  "activos": 97638912
+ },
+ "tokens": 499968000,
+ "flops": 292897989328896000,
+ "como_se_cuentan_los_flops": "6ND",
+ "semilla": 101,
+ "revision_datos": "afaac338583a34e7437504a26f2bfb12f7424285",
+ "gpu": "NVIDIA GeForce RTX 3090",
+ "horas_gpu": 2.52,
+ "tokens_por_s": 220044,
+ "vram_max_gb": 11.12,
+ "hiperparametros": {
+  "capas": 12,
+  "ancho": 768,
+  "cabezas": 12,
+  "mlp": 3072,
+  "contexto": 1000,
+  "lote": 128,
+  "optimizador": "AdamW",
+  "lr": 0.0006,
+  "betas": [
+   0.9,
+   0.95
+  ],
+  "weight_decay": 0.1,
+  "warmup": 0.02,
+  "lr_final": 0.1,
+  "recorte": 1.0,
+  "precision": "BF16"
+ }
+}
