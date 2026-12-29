@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="assets/banner.jpg" alt="Parámetro minigolfo, con don Quijote mirando un molino ante una luna en forma de pelota de golf" width="100%">
-
 # Parámetro golfo
 
 **Mismo cómputo, mismos datos y misma evaluación para comparar arquitecturas.**
@@ -88,6 +86,8 @@ python evals/bpb_heldout/tools/bpb_ponderado.py resultados/NOMBRE
 Son 600 documentos de boletines oficiales (BOE, DOGC, DOG y BOPV) y artículos recientes de Wikipedia. No salen de FineWeb-2 ni de FineWiki, están congelados con sha256 y no se pueden usar para entrenar. Consulta la [guía de evaluación](evals/bpb_heldout/README.md) y el [manifiesto](evals/bpb_heldout/data/manifest.json).
 
 ## Baseline
+
+<img src="assets/banner.jpg" alt="Parámetro minigolfo, con don Quijote mirando un molino ante una luna en forma de pelota de golf" width="100%">
 
 Es el modelo de referencia que hay que mejorar. Las propuestas pueden usar otra arquitectura y otro entrenamiento dentro de las reglas.
 
