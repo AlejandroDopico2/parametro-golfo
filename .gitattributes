@@ -1,3 +1,2 @@
 evals/bpb_heldout/data/bpb_*.jsonl text eol=lf
 tokenizer/spanislm-16k-baseline/tokenizer.json text eol=lf
-cauce/*.py text eol=lf
