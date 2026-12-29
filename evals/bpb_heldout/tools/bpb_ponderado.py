@@ -8,6 +8,7 @@ y valida las cuatro lenguas contra el manifiesto.
 import json
 import math
 import sys
+from decimal import Decimal
 from pathlib import Path
 
 PESOS = {"es": 0.4, "ca": 0.2, "gl": 0.2, "eu": 0.2}
@@ -26,6 +27,39 @@ def has_eos_prefix(model_args):
     return False
 
 
+def validar_bpb(r, frozen):
+    """Valida las cuatro tareas y conserva la precisión de las puntuaciones de entrada."""
+    if not isinstance(r, dict) or not isinstance(r.get("config", {}), dict):
+        raise ValueError("Se esperaba un JSON de resultados de lm-eval.")
+    config = r.get("config", {})
+    if config.get("limit") is not None:
+        raise ValueError("Ejecución parcial (--limit). No es una puntuación.")
+    if not has_eos_prefix(config.get("model_args")):
+        raise ValueError("Se requiere prefix_token_id=1 en config.model_args. Repite la evaluación con ese prefijo.")
+    version = frozen["version"].split("-", 1)[0].removeprefix("v")
+    bpb = {}
+    for lang in PESOS:
+        task = f"spanislm_bpb_{lang}"
+        expected = frozen["languages"][lang]["n_docs"]
+        try:
+            counts = r["n-samples"][task]
+            if counts["original"] != expected or counts["effective"] != expected:
+                raise ValueError(
+                    f"{task}: se esperan {expected} documentos originales y evaluados, "
+                    f"se recibió {counts}."
+                )
+            task_version = r["versions"][task]
+            score = r["results"][task]["bits_per_byte,none"]
+        except (KeyError, TypeError) as exc:
+            raise ValueError(f"{task}: resultado incompleto o inválido ({exc}).") from exc
+        if str(task_version) != version:
+            raise ValueError(f"{task}: falta la versión de la tarea o no coincide con {version}.")
+        if type(score) not in (int, float, Decimal) or not math.isfinite(score) or score < 0:
+            raise ValueError(f"{task}: BPB ausente o inválido.")
+        bpb[lang] = score
+    return bpb
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
@@ -41,32 +75,11 @@ def main():
         r = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         sys.exit(f"No se pudo leer {p}: {exc}")
-    if not isinstance(r, dict) or not isinstance(r.get("config", {}), dict):
-        sys.exit("Se esperaba un JSON de resultados de lm-eval.")
-    config = r.get("config", {})
-    if config.get("limit") is not None:
-        sys.exit("Ejecución parcial (--limit). No es una puntuación.")
-    if not has_eos_prefix(config.get("model_args")):
-        sys.exit("Se requiere prefix_token_id=1 en config.model_args. Repite la evaluación con ese prefijo.")
     frozen = json.loads(MANIFEST.read_text(encoding="utf-8"))
-    version = frozen["version"].split("-", 1)[0].removeprefix("v")
-    bpb = {}
-    for lang in PESOS:
-        task = f"spanislm_bpb_{lang}"
-        expected = frozen["languages"][lang]["n_docs"]
-        try:
-            counts = r["n-samples"][task]
-            if counts["original"] != expected or counts["effective"] != expected:
-                sys.exit(f"{task}: se esperan {expected} documentos originales y evaluados, se recibió {counts}.")
-            task_version = r["versions"][task]
-            score = r["results"][task]["bits_per_byte,none"]
-        except (KeyError, TypeError) as exc:
-            sys.exit(f"{task}: resultado incompleto o inválido ({exc}).")
-        if str(task_version) != version:
-            sys.exit(f"{task}: falta la versión de la tarea o no coincide con {version}.")
-        if type(score) not in (int, float) or not math.isfinite(score) or score < 0:
-            sys.exit(f"{task}: BPB ausente o inválido.")
-        bpb[lang] = score
+    try:
+        bpb = validar_bpb(r, frozen)
+    except ValueError as exc:
+        sys.exit(str(exc))
     for lang, x in bpb.items():
         print(f"{lang}: {x:.4f}")
     print(f"ponderado: {sum(PESOS[l] * bpb[l] for l in PESOS):.4f}")
