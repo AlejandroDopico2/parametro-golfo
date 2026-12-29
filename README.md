@@ -68,7 +68,7 @@ En cada lengua, el 80 % es [FineWeb-2](https://huggingface.co/datasets/HuggingFa
 Evalúa un modelo causal de Hugging Face que use el [tokenizador oficial](tokenizer/spanislm-16k-baseline/README.md). Probado con Python 3.12, Linux y GPU NVIDIA.
 
 ```bash
-git clone https://github.com/QuijoteResearch/parametro-golfo.git
+git clone https://github.com/cervanteslabs/parametro-golfo.git
 cd parametro-golfo
 python3 -m venv .venv && . .venv/bin/activate
 python -m pip install 'lm_eval[hf]==0.4.13' 'transformers>=4.57,<5' 'datasets<4.5' torch
