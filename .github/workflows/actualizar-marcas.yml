@@ -4,11 +4,18 @@ on:
   pull_request:
     types: [opened, edited, synchronize, reopened, ready_for_review, converted_to_draft, closed]
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
   avisar:
+    name: Comprobar datos de Minigolfo
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      # La publicación se ejecuta en main sin descargar artefactos de la PR.
-      - run: echo "Recalcular las marcas desde main"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - if: github.event.action != 'closed'
+        run: python3 leaderboard/revisar_pr.py
