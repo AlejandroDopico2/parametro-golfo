@@ -84,7 +84,9 @@ Permanecen fijos:
 
 ## Enviar al leaderboard
 
-Sigue la [guía de envío](leaderboard/README.md). Los resultados se copian con `leaderboard/preparar_envio.py`, sin escribir cifras a mano. Una PR de envío solo añade su carpeta, usa la [plantilla de envío](.github/PULL_REQUEST_TEMPLATE/envio.md) y no edita `LEADERBOARD.md`.
+Si publicas resultados de Minigolfo en una PR, es obligatorio preparar el envío formal según la [guía de envío](leaderboard/README.md). Incluye a todos los autores, el commit del código, los pesos, los parámetros, el cómputo y los JSON de los cinco checkpoints (10, 25, 50, 75 y 100 %). Usa `leaderboard/preparar_envio.py` y valida la carpeta con `python leaderboard/generar.py --comprobar leaderboard/envios/SEMANA/NOMBRE` antes de abrir la PR.
+
+Usa la [plantilla de envío](.github/PULL_REQUEST_TEMPLATE/envio.md). Si hay cambios de código, abre una PR de envío separada que solo añada su carpeta y enlaza ambas PR. Si faltan datos, indica qué falta y deja el envío en borrador. Nunca inventes cifras, copies puntuaciones a mano ni edites `LEADERBOARD.md`. La admisión automática de experimentos no exime a los agentes de estos pasos.
 
 ## Resultados
 

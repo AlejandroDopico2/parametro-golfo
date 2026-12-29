@@ -65,7 +65,7 @@ def aceptados(envios):
 
 def clasificacion(envios):
     mejores = {}
-    for d in sorted(envios.values(), key=lambda e: (e["ponderado"], e["clave"])):
+    for d in sorted(envios.values(), key=lambda e: (e["ponderado"], e.get("provisional", False), e["clave"])):
         if d["referencia"]:
             continue
         for autor in d["autores"]:
@@ -81,6 +81,13 @@ def clasificacion(envios):
     return filas
 
 
+def estado(d):
+    texto = "Provisional" if d.get("provisional") else "Fusionada"
+    if d.get("cortes", 5) < 5:
+        texto += f" ({d['cortes']}/5 cortes)"
+    return texto
+
+
 def discord(envios):
     base = envios["baseline"]["ponderado"]
     filas = clasificacion(envios)
@@ -89,9 +96,13 @@ def discord(envios):
         medalla = {1: "🥇", 2: "🥈", 3: "🥉"}.get(puesto, f"**{puesto}.**")
         mejora = (1 - d["ponderado"] / base) * 100
         marca = f'{d["ponderado"]:.4f} BPB | {mejora:+.2f} %'.replace(".", ",")
-        lineas.append(f'{medalla} **{autor}** | [{d["nombre"]}]({URL}/pull/{d["pr"]}) | `{marca}`')
-    texto = "\n".join(lineas[:20]) or "Todavía no hay resultados fusionados. La primera marca está por llegar."
-    if len(lineas) > 20:
+        nombre = d["nombre"] if len(d["nombre"]) <= 27 else d["nombre"][:26] + "…"
+        lineas.append(f'{medalla} **{autor}** | [{nombre}]({URL}/pull/{d["pr"]}) | `{marca}` | {estado(d)}')
+    visibles = lineas[:20]
+    while sum(len(l) + 1 for l in visibles) > 3800:
+        visibles.pop()
+    texto = "\n".join(visibles) or "Todavía no hay marcas válidas."
+    if len(lineas) > len(visibles):
         texto += "\n\nConsulta el resto de la clasificación en GitHub."
     return {
         "allowed_mentions": {"parse": []},
@@ -103,6 +114,6 @@ def discord(envios):
                 + "\nGana el BPB más bajo. El porcentaje indica la mejora frente a la referencia.\n\n" + texto
             ),
             "color": 0x5865F2,
-            "footer": {"text": "Solo PRs fusionadas"},
+            "footer": {"text": "PRs abiertas y fusionadas"},
         }],
     }

@@ -44,7 +44,10 @@ def comprobar(carpeta):
     fallos = []
     if not isinstance(d, dict):
         raise ValueError("envio.json no es un objeto")
-    if d.get("nombre") != carpeta.name or not NOMBRE.match(carpeta.name):
+    # El estado y los enlaces de publicación solo los asigna el generador.
+    for campo in ("pr", "provisional", "resultado", "cortes", "release"):
+        d.pop(campo, None)
+    if d.get("nombre") != carpeta.name or not NOMBRE.fullmatch(carpeta.name):
         fallos.append("`nombre` debe coincidir con la carpeta y usar minúsculas, números y guiones")
     for campo in TEXTOS:
         x = d.get(campo)

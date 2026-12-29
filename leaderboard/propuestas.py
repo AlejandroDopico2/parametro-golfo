@@ -1,0 +1,161 @@
+"""Lee exclusivamente datos públicos de PR de Minigolfo, sin ejecutar sus ramas."""
+import json
+import re
+import subprocess
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.parse import quote
+from urllib.request import urlopen
+
+from comun import CORTES, NOMBRE, PESOS, SEMANA, comprobar, puntuar
+from historico import REPO
+
+CONSULTA = """
+query($endCursor: String) {
+  repository(owner:"cervanteslabs", name:"parametro-golfo") {
+    pullRequests(states:[OPEN,MERGED], first:40, after:$endCursor) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        number state isDraft body headRefOid author { login }
+        files(first:100) { nodes { path changeType } pageInfo { hasNextPage } }
+      }
+    }
+  }
+}
+"""
+USUARIO = re.compile(r"@?[A-Za-z0-9][A-Za-z0-9-]{0,38}")
+RELEASE = re.compile(
+    r"https://github\.com/([A-Za-z0-9-]+/[A-Za-z0-9_.-]+)/releases/"
+    r"(?:download|tag)/([A-Za-z0-9_-][A-Za-z0-9_.-]{0,100})(?=[/\s)>]|$)"
+)
+
+
+def paginas(*args):
+    salida = subprocess.check_output(["gh", "api", "--paginate", "--slurp", *args])
+    return json.loads(salida)
+
+
+def propuestas():
+    for pagina in paginas("graphql", "-f", "query=" + CONSULTA):
+        for pr in pagina["data"]["repository"]["pullRequests"]["nodes"]:
+            archivos = pr["files"]
+            if archivos["pageInfo"]["hasNextPage"]:
+                ruta = f"repos/{REPO}/pulls/{pr['number']}/files?per_page=100"
+                pr["rutas"] = [f["filename"] for pag in paginas(ruta) for f in pag if f["status"] != "removed"]
+            else:
+                pr["rutas"] = [f["path"] for f in archivos["nodes"] if f["changeType"] != "DELETED"]
+            yield pr
+
+
+def descargar(url):
+    # Sin token ni credenciales. Las URL se construyen aquí, nunca se toma una URL arbitraria.
+    try:
+        with urlopen(url, timeout=15) as respuesta:
+            datos = respuesta.read(2_000_001)
+    except HTTPError as error:
+        if error.code == 404:
+            return None
+        raise
+    if len(datos) > 2_000_000:
+        raise ValueError("JSON demasiado grande")
+    return json.loads(datos)
+
+
+def crudo(pr, ruta):
+    return f"https://raw.githubusercontent.com/{REPO}/{pr['headRefOid']}/{quote(ruta)}"
+
+
+def formal(pr, carpeta):
+    _, _, semana, nombre = carpeta.split("/")
+    if not SEMANA.fullmatch(semana) or not NOMBRE.fullmatch(nombre):
+        raise ValueError("ruta inválida")
+    with tempfile.TemporaryDirectory() as tmp:
+        destino = Path(tmp) / nombre
+        (destino / "bpb").mkdir(parents=True)
+        for archivo in ["envio.json", *(f"bpb/{c}.json" for c in CORTES)]:
+            datos = descargar(crudo(pr, f"{carpeta}/{archivo}"))
+            (destino / archivo).write_text(json.dumps(datos), encoding="utf-8")
+        envio = comprobar(destino)
+    if envio.get("semana") != semana or not isinstance(envio.get("base"), str):
+        raise ValueError("semana o base incorrecta")
+    return envio
+
+
+def autores(pr):
+    campo = re.search(r"(?im)^[- *]*autores(?: \(usuarios de GitHub\))?[*: ]+([^\n]+)", pr["body"])
+    if campo:
+        nombres = [a.strip() for a in campo[1].split(",")]
+        if all(USUARIO.fullmatch(a) for a in nombres):
+            return nombres
+    login = (pr["author"] or {}).get("login", "")
+    if not USUARIO.fullmatch(login):
+        raise ValueError("falta autor")
+    return [login]
+
+
+def fuentes(pr):
+    # La primera publicación corresponde a la ejecución principal, no a las réplicas.
+    login = (pr["author"] or {}).get("login", "")
+    enlaces = [(repo, tag) for repo, tag in RELEASE.findall(pr["body"])
+               if repo.split("/")[0].lower() == login.lower() or repo == REPO]
+    if not enlaces and USUARIO.fullmatch(login) and any(
+            re.search(r"(^|/)resumen[^/]*\.json$", r) for r in pr["rutas"]):
+        # Una publicación puede terminar de subirse después de abrir la PR.
+        repo = f"{login}/parametro-golfo"
+        releases = descargar(f"https://api.github.com/repos/{repo}/releases?per_page=100") or []
+        enlaces = [(repo, r["tag_name"]) for r in releases if r["target_commitish"] == pr["headRefOid"]
+                   and re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,100}", r["tag_name"])]
+    for repo, tag in list(dict.fromkeys(enlaces))[:3]:
+        if repo.split("/")[1] in (".", ".."):
+            continue
+        raiz = f"https://github.com/{repo}/releases/download/{tag}"
+        nombre = re.sub(r"(?:-minigolfo)?-s\d+$", "", tag)[:41]
+        yield nombre, {c: f"{raiz}/results_{c}.json" for c in CORTES}
+    for ruta in pr["rutas"]:
+        if re.fullmatch(r"(?:[\w-]+/)*(?:results_)?ck_100\.json", ruta) and not ruta.startswith("leaderboard/"):
+            yield f"PR {pr['number']}", {c: crudo(pr, ruta.replace("ck_100.json", c + ".json")) for c in CORTES}
+
+
+def experimento(pr):
+    for nombre, urls in fuentes(pr):
+        final = descargar(urls["ck_100"])
+        if final is None:
+            continue
+        bpb = puntuar(final)
+        cortes = 1
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            for datos in pool.map(descargar, [urls[c] for c in CORTES[:-1]]):
+                if datos is not None:
+                    puntuar(datos)
+                    cortes += 1
+        return dict(nombre=nombre, autores=autores(pr), bpb=bpb, cortes=cortes,
+                    ponderado=sum(PESOS[l] * bpb[l] for l in PESOS), resultado=urls["ck_100"])
+
+
+def incorporar(envios, prs):
+    publicados = {d.get("pr") for d in envios.values()}
+    for pr in prs:
+        numero = pr["number"]
+        if pr["isDraft"] or pr["state"] not in ("OPEN", "MERGED") or numero in publicados:
+            continue
+        carpetas = {"/".join(r.split("/")[:4]) for r in pr["rutas"]
+                    if r.startswith("leaderboard/envios/") and len(r.split("/")) >= 5}
+        try:
+            if carpetas:
+                if len(carpetas) != 1:
+                    raise ValueError("se espera una carpeta por envío")
+                d = formal(pr, carpetas.pop())
+                if d["base"] not in envios:
+                    raise ValueError("base desconocida")
+            else:
+                d = experimento(pr)
+                if not d:
+                    continue
+        except (ValueError, KeyError, TypeError, AttributeError, OverflowError, RecursionError):
+            print(f"PR #{numero}: datos incompletos o inválidos, se omite")
+            continue
+        clave = f"pr-{numero}"
+        envios[clave] = dict(d, clave=clave, referencia=False, pr=numero, provisional=pr["state"] == "OPEN")
+    return envios
