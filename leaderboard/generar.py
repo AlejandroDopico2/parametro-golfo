@@ -73,7 +73,7 @@ def tabla(filas, envios, verificados):
         lineas.append(
             f"| {'—' if d['referencia'] else puesto} | {nombre} | **{num(d['ponderado'])}** | " + " | ".join(num(d["bpb"][l]) for l in ("es", "ca", "gl", "eu"))
             + f" | {delta} | {celda(d['aporta'])} | {num(d['parametros']['totales'] / 1e6, 1)} M"
-            + f" | {num(d['flops'] / 1e17, 3)}e17 | {pesos} | {'sí' if d['referencia'] or d['clave'] in verificados else 'no'} |")
+            + f" | {num(d['flops'] / 1e17, 3)}e17 | {pesos} | {'—' if d['referencia'] else 'sí' if d['clave'] in verificados else 'no'} |")
     return "\n".join(lineas)
 
 

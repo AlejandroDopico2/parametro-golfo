@@ -28,8 +28,9 @@ que cada revisión existe y su título coincide (una petición por artículo, co
   revisión) y a Wikipedia.
 - **Enlace a la licencia**: <https://creativecommons.org/licenses/by-sa/4.0/deed.es>.
 - **Enlace al original**: la `url` de cada documento en el fichero de atribución.
-- **Aviso de cambios**: los textos del examen son extractos sin modificar de la revisión citada;
-  el sha256 de cada texto está en el JSONL del examen y en `data/manifest.json`.
+- **Aviso de cambios**: los textos del examen son el texto plano de la revisión citada, sin el
+  marcado wiki, las plantillas, las tablas, las referencias ni los títulos de sección. El sha256
+  de cada texto está en el JSONL del examen y en `data/manifest.json`.
 - **Compartir igual**: cualquier obra derivada debe distribuirse también bajo CC BY-SA 4.0.
 
 ## Recuento por lengua
