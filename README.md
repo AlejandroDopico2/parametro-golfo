@@ -87,6 +87,8 @@ Son 600 documentos de boletines oficiales (BOE, DOGC, DOG y BOPV) y artículos r
 
 ## Baseline
 
+<img src="assets/banner.jpg" alt="Parámetro minigolfo, con don Quijote mirando un molino ante una luna en forma de pelota de golf" width="100%">
+
 Es el modelo de referencia que hay que mejorar. Las propuestas pueden usar otra arquitectura y otro entrenamiento dentro de las reglas.
 
 | | |
