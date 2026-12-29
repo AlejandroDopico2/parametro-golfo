@@ -88,18 +88,18 @@ def discord(envios):
     for puesto, autor, d in filas:
         medalla = {1: "🥇", 2: "🥈", 3: "🥉"}.get(puesto, f"**{puesto}.**")
         mejora = (1 - d["ponderado"] / base) * 100
-        marca = f'{d["ponderado"]:.4f} BPB · {mejora:+.2f} %'.replace(".", ",")
-        lineas.append(f'{medalla} **{autor}** · [{d["nombre"]}]({URL}/pull/{d["pr"]}) · `{marca}`')
+        marca = f'{d["ponderado"]:.4f} BPB | {mejora:+.2f} %'.replace(".", ",")
+        lineas.append(f'{medalla} **{autor}** | [{d["nombre"]}]({URL}/pull/{d["pr"]}) | `{marca}`')
     texto = "\n".join(lineas[:20]) or "Todavía no hay resultados fusionados. La primera marca está por llegar."
     if len(lineas) > 20:
         texto += "\n\nConsulta el resto de la clasificación en GitHub."
     return {
         "allowed_mentions": {"parse": []},
         "embeds": [{
-            "title": "🏆 Minigolfo · Clasificación histórica",
+            "title": "🏆 Minigolfo | Clasificación histórica",
             "url": URL + "/blob/main/leaderboard/LEADERBOARD.md",
             "description": (
-                f"**Referencia · {base:.4f} BPB**".replace(".", ",")
+                f"**Referencia | {base:.4f} BPB**".replace(".", ",")
                 + "\nGana el BPB más bajo. El porcentaje indica la mejora frente a la referencia.\n\n" + texto
             ),
             "color": 0x5865F2,
