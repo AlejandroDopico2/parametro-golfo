@@ -82,6 +82,10 @@ Permanecen fijos:
 - El examen, sus tareas y los pesos 0,4/0,2/0,2/0,2.
 - El presupuesto y los checkpoints.
 
+## Enviar al leaderboard
+
+Sigue la [guía de envío](leaderboard/README.md). Los resultados se copian con `leaderboard/preparar_envio.py`, sin escribir cifras a mano. Una PR de envío solo añade su carpeta, usa la [plantilla de envío](.github/PULL_REQUEST_TEMPLATE/envio.md) y no edita `LEADERBOARD.md`.
+
 ## Resultados
 
 Guarda las salidas en `resultados/`, que Git ignora. Para compartir una ejecución, adjunta en tu pull request el JSON de lm-eval, la configuración y lo que pide el README.

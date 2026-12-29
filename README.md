@@ -10,7 +10,7 @@ Castellano · Català · Galego · Euskara
 [![Examen BPB v1.2](https://img.shields.io/badge/examen_BPB-v1.2-informational)](evals/bpb_heldout/README.md)
 ![Estado: en preparación](https://img.shields.io/badge/estado-en_preparaci%C3%B3n-yellow)
 
-[Reglas](#reglas) · [Datos](#datos) · [Empezar](#empezar) · [Baseline](#baseline) · [Pendiente](#pendiente) · [Contribuir](#licencia-y-contribuciones)
+[Reglas](#reglas) · [Clasificación](#clasificación-histórica) · [Datos](#datos) · [Empezar](#empezar) · [Baseline](#baseline) · [Pendiente](#pendiente) · [Contribuir](#licencia-y-contribuciones)
 
 </div>
 
@@ -40,6 +40,10 @@ BPB ponderado = 0,40 × ES + 0,20 × CA + 0,20 × GL + 0,20 × EU
 - **COPA e IberoBench** no entran en la métrica principal. Si se ejecutan, van en zero-shot sobre el checkpoint final y se publican la semilla, las tareas, las plantillas y la versión.
 
 Cada ejecución entrega código, configuración, semilla, checkpoints, parámetros totales y activos, tokens, FLOPs, tokens por segundo, horas de GPU, VRAM máxima y evolución del BPB. Las mejores propuestas se repiten con tres semillas.
+
+## Clasificación histórica
+
+La [clasificación de minigolfo](leaderboard/LEADERBOARD.md) recoge la mejor marca de cada participante entre los envíos fusionados en `main`. Los coautores comparten la marca. Cada envío es una PR con su ejecución, sus parámetros y lo que aporta respecto a una base. La [guía de envío](leaderboard/README.md) explica los pasos.
 
 ## Datos
 
@@ -126,7 +130,7 @@ El minigolfo de referencia queda en **1,1688 de BPB ponderado**. Estos son sus c
 - [x] [Entrenamiento ejecutable](baseline/README.md)
 - [x] [Puntuación de referencia del minigolfo](#puntuación-a-mejorar), con su configuración
 - [ ] Puntuación de referencia del golfo
-- [ ] Pesos de los checkpoints de referencia
+- [x] [Pesos de los checkpoints de referencia](https://huggingface.co/rubenfb23/parametro-golfo-baseline)
 - [x] [Filtrado de documentos por 13-gramas antes de construir los bloques](evals/bpb_heldout/README.md#repetir-la-comprobación-de-contaminación)
 - [x] URL de cada artículo de Wikipedia del examen, para la atribución
 - [ ] Forma de contar los FLOPs en arquitecturas que no sean un Transformer denso

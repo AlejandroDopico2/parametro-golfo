@@ -1,0 +1,242 @@
+{
+ "ck_010": {
+  "results": {
+   "spanislm_bpb_es": {
+    "bits_per_byte,none": 1.240831039571752
+   },
+   "spanislm_bpb_ca": {
+    "bits_per_byte,none": 1.403252062728821
+   },
+   "spanislm_bpb_gl": {
+    "bits_per_byte,none": 1.460536596196156
+   },
+   "spanislm_bpb_eu": {
+    "bits_per_byte,none": 1.6177323182368861
+   }
+  },
+  "versions": {
+   "spanislm_bpb_es": 1.2,
+   "spanislm_bpb_ca": 1.2,
+   "spanislm_bpb_gl": 1.2,
+   "spanislm_bpb_eu": 1.2
+  },
+  "n-samples": {
+   "spanislm_bpb_es": {
+    "original": 159,
+    "effective": 159
+   },
+   "spanislm_bpb_ca": {
+    "original": 117,
+    "effective": 117
+   },
+   "spanislm_bpb_gl": {
+    "original": 138,
+    "effective": 138
+   },
+   "spanislm_bpb_eu": {
+    "original": 186,
+    "effective": 186
+   }
+  },
+  "config": {
+   "limit": null,
+   "model_args": {
+    "prefix_token_id": 1
+   }
+  },
+  "lm_eval_version": "0.4.13",
+  "transformers_version": "4.57.6"
+ },
+ "ck_025": {
+  "results": {
+   "spanislm_bpb_es": {
+    "bits_per_byte,none": 1.124433582795025
+   },
+   "spanislm_bpb_ca": {
+    "bits_per_byte,none": 1.2702205250604568
+   },
+   "spanislm_bpb_gl": {
+    "bits_per_byte,none": 1.3283088054521597
+   },
+   "spanislm_bpb_eu": {
+    "bits_per_byte,none": 1.473659966696285
+   }
+  },
+  "versions": {
+   "spanislm_bpb_es": 1.2,
+   "spanislm_bpb_ca": 1.2,
+   "spanislm_bpb_gl": 1.2,
+   "spanislm_bpb_eu": 1.2
+  },
+  "n-samples": {
+   "spanislm_bpb_es": {
+    "original": 159,
+    "effective": 159
+   },
+   "spanislm_bpb_ca": {
+    "original": 117,
+    "effective": 117
+   },
+   "spanislm_bpb_gl": {
+    "original": 138,
+    "effective": 138
+   },
+   "spanislm_bpb_eu": {
+    "original": 186,
+    "effective": 186
+   }
+  },
+  "config": {
+   "limit": null,
+   "model_args": {
+    "prefix_token_id": 1
+   }
+  },
+  "lm_eval_version": "0.4.13",
+  "transformers_version": "4.57.6"
+ },
+ "ck_050": {
+  "results": {
+   "spanislm_bpb_es": {
+    "bits_per_byte,none": 1.072665256867221
+   },
+   "spanislm_bpb_ca": {
+    "bits_per_byte,none": 1.1993950642926186
+   },
+   "spanislm_bpb_gl": {
+    "bits_per_byte,none": 1.2572260995745557
+   },
+   "spanislm_bpb_eu": {
+    "bits_per_byte,none": 1.3897208488206085
+   }
+  },
+  "versions": {
+   "spanislm_bpb_es": 1.2,
+   "spanislm_bpb_ca": 1.2,
+   "spanislm_bpb_gl": 1.2,
+   "spanislm_bpb_eu": 1.2
+  },
+  "n-samples": {
+   "spanislm_bpb_es": {
+    "original": 159,
+    "effective": 159
+   },
+   "spanislm_bpb_ca": {
+    "original": 117,
+    "effective": 117
+   },
+   "spanislm_bpb_gl": {
+    "original": 138,
+    "effective": 138
+   },
+   "spanislm_bpb_eu": {
+    "original": 186,
+    "effective": 186
+   }
+  },
+  "config": {
+   "limit": null,
+   "model_args": {
+    "prefix_token_id": 1
+   }
+  },
+  "lm_eval_version": "0.4.13",
+  "transformers_version": "4.57.6"
+ },
+ "ck_075": {
+  "results": {
+   "spanislm_bpb_es": {
+    "bits_per_byte,none": 1.0169346401978667
+   },
+   "spanislm_bpb_ca": {
+    "bits_per_byte,none": 1.1349542207210868
+   },
+   "spanislm_bpb_gl": {
+    "bits_per_byte,none": 1.1952093742882377
+   },
+   "spanislm_bpb_eu": {
+    "bits_per_byte,none": 1.3139781231923024
+   }
+  },
+  "versions": {
+   "spanislm_bpb_es": 1.2,
+   "spanislm_bpb_ca": 1.2,
+   "spanislm_bpb_gl": 1.2,
+   "spanislm_bpb_eu": 1.2
+  },
+  "n-samples": {
+   "spanislm_bpb_es": {
+    "original": 159,
+    "effective": 159
+   },
+   "spanislm_bpb_ca": {
+    "original": 117,
+    "effective": 117
+   },
+   "spanislm_bpb_gl": {
+    "original": 138,
+    "effective": 138
+   },
+   "spanislm_bpb_eu": {
+    "original": 186,
+    "effective": 186
+   }
+  },
+  "config": {
+   "limit": null,
+   "model_args": {
+    "prefix_token_id": 1
+   }
+  },
+  "lm_eval_version": "0.4.13",
+  "transformers_version": "4.57.6"
+ },
+ "ck_100": {
+  "results": {
+   "spanislm_bpb_es": {
+    "bits_per_byte,none": 0.968752406678994
+   },
+   "spanislm_bpb_ca": {
+    "bits_per_byte,none": 1.07503415190771
+   },
+   "spanislm_bpb_gl": {
+    "bits_per_byte,none": 1.131616098081096
+   },
+   "spanislm_bpb_eu": {
+    "bits_per_byte,none": 1.2383124506124346
+   }
+  },
+  "versions": {
+   "spanislm_bpb_es": 1.2,
+   "spanislm_bpb_ca": 1.2,
+   "spanislm_bpb_gl": 1.2,
+   "spanislm_bpb_eu": 1.2
+  },
+  "n-samples": {
+   "spanislm_bpb_es": {
+    "original": 159,
+    "effective": 159
+   },
+   "spanislm_bpb_ca": {
+    "original": 117,
+    "effective": 117
+   },
+   "spanislm_bpb_gl": {
+    "original": 138,
+    "effective": 138
+   },
+   "spanislm_bpb_eu": {
+    "original": 186,
+    "effective": 186
+   }
+  },
+  "config": {
+   "limit": null,
+   "model_args": {
+    "prefix_token_id": 1
+   }
+  },
+  "lm_eval_version": "0.4.13",
+  "transformers_version": "4.57.6"
+ }
+}

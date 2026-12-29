@@ -1,0 +1,47 @@
+name: Clasificación de Minigolfo
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: minigolfo-main
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    if: github.repository == 'cervanteslabs/parametro-golfo' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: leaderboard
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Validar y generar las dos vistas
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python leaderboard/generar.py --discord "$RUNNER_TEMP/discord.json"
+      - name: Publicar solo si ha cambiado la tabla
+        run: |
+          git add -- leaderboard/LEADERBOARD.md
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Actualiza la clasificación histórica de Minigolfo'
+            git push origin HEAD:main
+          fi
+      - name: Actualizar el mensaje fijado
+        env:
+          DISCORD_MESSAGE_URL: ${{ secrets.DISCORD_MESSAGE_URL }}
+        run: |
+          curl --silent --show-error --fail --retry 4 --max-time 30 \
+            --request PATCH --header 'Content-Type: application/json' \
+            --data-binary "@$RUNNER_TEMP/discord.json" --output /dev/null "$DISCORD_MESSAGE_URL"
