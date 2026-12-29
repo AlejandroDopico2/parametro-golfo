@@ -12,14 +12,14 @@ import sys
 from pathlib import Path
 
 from comun import RAIZ, SEMANA, comprobar
-from historico import URL, aceptados, clasificacion, discord, estado
+from historico import URL, aceptados, clasificacion, discord
 from propuestas import incorporar, propuestas
 
 CABECERA = """# Leaderboard de minigolfo
 
 Mejor marca histórica por persona. Cuenta el BPB ponderado del último checkpoint en el examen v1.2. Cuanto más bajo, mejor. La referencia queda fuera del ranking. [Cómo participar](README.md).
 
-«Δ base» es la diferencia con el envío sobre el que parte cada uno, así que mide lo que aportan sus cambios. «Reentrenado» significa que quien mantiene el proyecto ha repetido el entrenamiento y le ha salido un resultado parecido. El baseline tiene una sola semilla y todavía no sabemos qué diferencia de BPB se debe al azar.
+«Δ base» es la diferencia con el envío sobre el que parte cada uno, así que mide lo que aportan sus cambios. «Sin verificar» indica que el BPB se calculó con los datos publicados. «Verificado» indica que el equipo ha reproducido y confirmado el resultado. El baseline tiene una sola semilla y todavía no sabemos qué diferencia de BPB se debe al azar.
 """
 
 
@@ -57,22 +57,35 @@ def cargar():
     return envios, fallos
 
 
+def id_marca(d):
+    # La identidad se conserva al fusionar, pero cambia si se actualiza la puntuación.
+    return f"pr-{d['pr']}@{d['ponderado']}"
+
+
+def estado(d, verificados):
+    if d["referencia"]:
+        return "—"
+    texto = "Verificado" if "pr" in d and id_marca(d) in verificados else "Sin verificar"
+    if d.get("cortes", 5) < 5:
+        texto += f" ({d['cortes']}/5 cortes)"
+    return texto
+
+
 def tabla(filas, envios, verificados):
-    lineas = ["| # | Envío | Estado | BPB | ES | CA | GL | EU | Δ base | Qué aporta | Parámetros | FLOPs | Pesos | Reentrenado |",
-              "|---:|---|---|---:|---:|---:|---:|---:|---:|---|---:|---:|---|:---:|"]
+    lineas = ["| # | Envío | Estado | BPB | ES | CA | GL | EU | Δ base | Qué aporta | Parámetros | FLOPs | Pesos |",
+              "|---:|---|---|---:|---:|---:|---:|---:|---:|---|---:|---:|---|"]
     for puesto, d in enumerate(sorted(filas, key=lambda d: (d["ponderado"], d["clave"])), 1):
         base = envios.get(d.get("base"))
         delta = "" if d["referencia"] or not base else num(d["ponderado"] - base["ponderado"], signo=True)
         ruta = f"referencia/{d['nombre']}" if d["referencia"] else f"envios/{d['clave']}"
         nombre = f"[{d['nombre']}]({ruta}/envio.json)" + (" (referencia)" if d["referencia"] else "")
         if not d["referencia"] and "pr" in d:
-            nombre = f"[{d['nombre']}]({URL}/pull/{d['pr']}) | {estado(d)}"
-        else:
-            nombre += " | —"
+            nombre = f"[{d['nombre']}]({URL}/pull/{d['pr']})"
+        nombre += f" | {estado(d, verificados)}"
         if "resultado" in d:
             puntuaciones = " | ".join(num(d["bpb"][l]) for l in ("es", "ca", "gl", "eu"))
             lineas.append(f"| {puesto} | {nombre} | **{num(d['ponderado'])}** | {puntuaciones} | "
-                          f"— | [Evaluación final]({d['resultado']}) | — | — | — | no |")
+                          f"— | [Evaluación final]({d['resultado']}) | — | — | — |")
             continue
         if "release" in d:
             pesos = f"[Release]({d['release']})"
@@ -81,7 +94,7 @@ def tabla(filas, envios, verificados):
         lineas.append(
             f"| {'—' if d['referencia'] else puesto} | {nombre} | **{num(d['ponderado'])}** | " + " | ".join(num(d["bpb"][l]) for l in ("es", "ca", "gl", "eu"))
             + f" | {delta} | {celda(d['aporta'])} | {num(d['parametros']['totales'] / 1e6, 1)} M"
-            + f" | {num(d['flops'] / 1e17, 3)}e17 | {pesos} | {'—' if d['referencia'] else 'sí' if d['clave'] in verificados else 'no'} |")
+            + f" | {num(d['flops'] / 1e17, 3)}e17 | {pesos} |")
     return "\n".join(lineas)
 
 
@@ -95,7 +108,7 @@ def generar(envios, verificados):
             mejora = 100 * (1 - d["ponderado"] / envios["baseline"]["ponderado"])
             enlace = f"[{d['nombre']}]({URL}/pull/{d['pr']})" if "pr" in d else d["nombre"]
             partes.append(f"| {puesto} | [{autor}](https://github.com/{autor}) | {enlace} | "
-                          f"**{num(d['ponderado'])}** | {num(mejora, 2, True)} % | {estado(d)} |")
+                          f"**{num(d['ponderado'])}** | {num(mejora, 2, True)} % | {estado(d, verificados)} |")
         partes += ["", "## Todos los envíos", "", tabla([d for d in envios.values() if not d["referencia"]], envios, verificados), ""]
     else:
         partes += ["Todavía no hay marcas válidas.", ""]
@@ -119,6 +132,9 @@ def main():
     if fallos:
         sys.exit("No se genera la tabla.\n" + "\n".join(fallos))
     envios = incorporar(aceptados(envios), propuestas())
+    for d in envios.values():
+        if not d["referencia"]:
+            print(id_marca(d))
     if args.discord:
         args.discord.write_text(json.dumps(discord(envios), ensure_ascii=False), encoding="utf-8")
     verificados = set(json.loads((RAIZ / "verificados.json").read_text(encoding="utf-8")))

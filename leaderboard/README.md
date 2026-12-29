@@ -4,7 +4,7 @@ Se comparan propuestas de minigolfo con el mismo cómputo, los mismos datos y el
 
 ## Reglas
 
-- Cada persona conserva su BPB final más bajo entre las PR abiertas y fusionadas, incluidas las encadenadas. Las abiertas son provisionales. Los borradores y las cerradas sin fusionar quedan fuera. Al reabrir se vuelve a calcular la marca. Los empates exactos comparten puesto. El baseline es solo una referencia.
+- Cada persona conserva su BPB final más bajo entre las PR abiertas y fusionadas, incluidas las encadenadas. Los borradores y las cerradas sin fusionar quedan fuera. Al reabrir se vuelve a calcular la marca. Los empates exactos comparten puesto. El baseline es solo una referencia.
 - Incluye en `autores` los usuarios de GitHub de todas las personas que participaron. Cada una recibe la misma marca. Se ignoran las mayúsculas y la arroba inicial.
 - La semana ISO (por ejemplo `2026-S53`) organiza las carpetas para conservar la compatibilidad con los envíos. No hay reinicios semanales.
 - Se aplican las [reglas del proyecto](../README.md#reglas), con 3 × 10¹⁷ FLOPs, el [dataset común](../README.md#datos) en su orden y el tokenizador oficial. El examen no se usa para entrenar ni para elegir datos.
@@ -57,7 +57,7 @@ python leaderboard/verificar.py leaderboard/envios/SEMANA/nombre
 
 3. Si coincide, registra la revisión. Reserva la fusión para cuando se decida el ganador.
 4. GitHub Actions regenera la tabla y actualiza el mensaje fijado en Discord. Comprueba el resultado en la pestaña Actions.
-5. Si repites un entrenamiento y obtienes un resultado parecido, añade `"SEMANA/nombre"` a `verificados.json` mediante una PR. La marca de reentrenamiento es independiente del puesto.
+5. Cuando el equipo reproduzca y confirme la marca, copia el identificador `pr-NÚMERO@BPB` que imprime el generador en `verificados.json` mediante una PR. Usa la precisión completa. Si cambia el BPB, habrá que verificarlo de nuevo. Fusionar una PR no verifica su marca. Solo GitHub muestra este estado.
 
 `verificar.py` no comprueba con qué datos ni con cuánto cómputo se entrenó el modelo, que solo se ve leyendo el código y reentrenando.
 

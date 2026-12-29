@@ -202,11 +202,21 @@ class PropuestasTest(unittest.TestCase):
             datos = self.resultados(state=estado, isDraft=borrador)
             self.assertEqual("pr-88" in datos, cuenta)
             if cuenta:
-                self.assertEqual(datos["pr-88"]["provisional"], estado == "OPEN")
                 self.assertEqual([a for _, a, _ in generar.clasificacion(datos)], ["Ada", "Kai"])
-                for vista in [generar.generar(datos, set()), generar.discord(datos)["embeds"][0]["description"]]:
-                    self.assertIn("1/5 cortes", vista)
-                    self.assertEqual("Provisional" in vista, estado == "OPEN")
+                self.assertIn("Sin verificar (1/5 cortes)", generar.generar(datos, set()))
+                mensaje = generar.discord(datos)["embeds"][0]
+                self.assertNotIn("footer", mensaje)
+                for etiqueta in ("Provisional", "Fusionada", "verificar", "cortes"):
+                    self.assertNotIn(etiqueta, mensaje["description"])
+
+    def test_verificacion_corresponde_a_la_marca_y_no_al_merge(self):
+        datos = self.resultados()
+        registro = {generar.id_marca(datos["pr-88"])}
+        for estado in ("OPEN", "MERGED"):
+            datos = self.resultados(state=estado)
+            self.assertIn("Verificado (1/5 cortes)", generar.generar(datos, registro))
+            datos["pr-88"]["ponderado"] -= 0.001
+            self.assertIn("Sin verificar", generar.generar(datos, registro))
 
     def test_puntuacion_inventada_o_examen_parcial_no_valen(self):
         self.assertNotIn("pr-88", self.resultados(body="0,001 BPB", rutas=[]))
@@ -230,4 +240,4 @@ class PropuestasTest(unittest.TestCase):
         with patch("propuestas.descargar", side_effect=datos):
             d = propuestas.incorporar({"baseline": self.base}, [pr])["pr-88"]
         self.assertEqual(d["autores"], ["Kai", "Lin"])
-        self.assertTrue(d["provisional"])
+        self.assertEqual(generar.estado(d, set()), "Sin verificar")

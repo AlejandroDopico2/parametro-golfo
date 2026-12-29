@@ -65,7 +65,7 @@ def aceptados(envios):
 
 def clasificacion(envios):
     mejores = {}
-    for d in sorted(envios.values(), key=lambda e: (e["ponderado"], e.get("provisional", False), e["clave"])):
+    for d in sorted(envios.values(), key=lambda e: (e["ponderado"], e["clave"])):
         if d["referencia"]:
             continue
         for autor in d["autores"]:
@@ -81,13 +81,6 @@ def clasificacion(envios):
     return filas
 
 
-def estado(d):
-    texto = "Provisional" if d.get("provisional") else "Fusionada"
-    if d.get("cortes", 5) < 5:
-        texto += f" ({d['cortes']}/5 cortes)"
-    return texto
-
-
 def discord(envios):
     base = envios["baseline"]["ponderado"]
     filas = clasificacion(envios)
@@ -97,7 +90,7 @@ def discord(envios):
         mejora = (1 - d["ponderado"] / base) * 100
         marca = f'{d["ponderado"]:.4f} BPB | {mejora:+.2f} %'.replace(".", ",")
         nombre = d["nombre"] if len(d["nombre"]) <= 27 else d["nombre"][:26] + "…"
-        lineas.append(f'{medalla} **{autor}** | [{nombre}]({URL}/pull/{d["pr"]}) | `{marca}` | {estado(d)}')
+        lineas.append(f'{medalla} **{autor}** | [{nombre}]({URL}/pull/{d["pr"]}) | `{marca}`')
     visibles = lineas[:20]
     while sum(len(l) + 1 for l in visibles) > 3800:
         visibles.pop()
@@ -114,6 +107,5 @@ def discord(envios):
                 + "\nGana el BPB más bajo. El porcentaje indica la mejora frente a la referencia.\n\n" + texto
             ),
             "color": 0x5865F2,
-            "footer": {"text": "PRs abiertas y fusionadas"},
         }],
     }

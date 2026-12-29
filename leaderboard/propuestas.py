@@ -157,5 +157,5 @@ def incorporar(envios, prs):
             print(f"PR #{numero}: datos incompletos o inválidos, se omite")
             continue
         clave = f"pr-{numero}"
-        envios[clave] = dict(d, clave=clave, referencia=False, pr=numero, provisional=pr["state"] == "OPEN")
+        envios[clave] = dict(d, clave=clave, referencia=False, pr=numero)
     return envios
