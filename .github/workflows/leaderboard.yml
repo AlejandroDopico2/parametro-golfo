@@ -3,6 +3,9 @@ name: Clasificación de Minigolfo
 on:
   push:
     branches: [main]
+  workflow_run:
+    workflows: ["Avisar de cambios en las marcas"]
+    types: [completed]
   workflow_dispatch:
   schedule:
     - cron: "17 * * * *"
