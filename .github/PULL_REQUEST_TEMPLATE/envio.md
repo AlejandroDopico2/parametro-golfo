@@ -1,4 +1,4 @@
-<!-- Envío al leaderboard semanal. Título sugerido: [2027-S01] nombre: qué cambia -->
+<!-- Envío al leaderboard histórico. Título sugerido: [2027-S01] nombre: qué cambia -->
 
 ## Qué aporta
 
@@ -14,6 +14,7 @@ Base: <!-- baseline o SEMANA/nombre -->
 
 ## Run y parámetros
 
+- Autores (usuarios de GitHub):
 - Carpeta: `leaderboard/envios/SEMANA/nombre/`
 - Código (commit):
 - Pesos (Hugging Face):
