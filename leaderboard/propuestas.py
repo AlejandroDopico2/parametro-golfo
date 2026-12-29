@@ -124,13 +124,14 @@ def experimento(pr):
         if final is None:
             continue
         bpb = puntuar(final)
-        cortes = 1
+        faltan = []
         with ThreadPoolExecutor(max_workers=4) as pool:
-            for datos in pool.map(descargar, [urls[c] for c in CORTES[:-1]]):
-                if datos is not None:
+            for corte, datos in zip(CORTES[:-1], pool.map(descargar, [urls[c] for c in CORTES[:-1]])):
+                if datos is None:
+                    faltan.append(corte)
+                else:
                     puntuar(datos)
-                    cortes += 1
-        return dict(nombre=nombre, autores=autores(pr), bpb=bpb, cortes=cortes,
+        return dict(nombre=nombre, autores=autores(pr), bpb=bpb, cortes=len(CORTES) - len(faltan), faltan=faltan,
                     ponderado=sum(PESOS[l] * bpb[l] for l in PESOS), resultado=urls["ck_100"])
 
 

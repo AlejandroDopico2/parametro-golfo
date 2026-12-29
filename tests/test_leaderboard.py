@@ -13,6 +13,7 @@ import comun  # noqa: E402
 import generar  # noqa: E402
 import historico  # noqa: E402
 import propuestas  # noqa: E402
+import revisar_pr  # noqa: E402
 import verificar  # noqa: E402
 
 BASE = ROOT / "leaderboard" / "referencia" / "baseline"
@@ -241,3 +242,26 @@ class PropuestasTest(unittest.TestCase):
             d = propuestas.incorporar({"baseline": self.base}, [pr])["pr-88"]
         self.assertEqual(d["autores"], ["Kai", "Lin"])
         self.assertEqual(generar.estado(d, set()), "Sin verificar")
+
+    def test_aviso_de_cortes_faltantes_sin_excluir_el_bpb(self):
+        with patch("propuestas.descargar", side_effect=lambda url: self.final if "ck_100" in url else None):
+            aviso = revisar_pr.revisar(self.pr)
+        for corte in comun.CORTES[:-1]:
+            self.assertIn(corte, aviso)
+        self.assertNotIn("ck_100", aviso)
+        self.assertIn("pr-88", self.resultados())
+
+    def test_aviso_solo_si_hay_resultados(self):
+        plantilla = (ROOT / ".github/PULL_REQUEST_TEMPLATE.md").read_text()
+        pr = dict(self.pr, rutas=["README.md"], title="Documentación", body=plantilla)
+        self.assertIsNone(revisar_pr.revisar(pr))
+        self.assertIn("results_ck_100.json", revisar_pr.revisar(dict(pr, title="1,05 BPB")))
+        with patch("propuestas.descargar", return_value=self.final):
+            self.assertIsNone(revisar_pr.revisar(self.pr))
+
+    def test_aviso_de_envio_formal_incompleto(self):
+        ruta = "leaderboard/envios/2026-S53/prueba/envio.json"
+        with patch.object(Path, "is_dir", return_value=True), patch.object(Path, "is_file", return_value=False):
+            aviso = revisar_pr.revisar(dict(self.pr, rutas=[ruta]))
+        self.assertIn("envio.json", aviso)
+        self.assertIn("bpb/ck_100.json", aviso)
