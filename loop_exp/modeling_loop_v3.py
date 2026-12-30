@@ -50,10 +50,13 @@ class LoopV3Config(PretrainedConfig):
         use_docmask: bool = True,
         use_canon_conv: bool = False,
         use_elastic_seam: bool = False,
-        # MoE opcional en core (1 compartido + moe_experts enrutados top-1)
+        # MoE opcional en core (1 compartido + moe_experts enrutados top-k)
         moe_experts: int = 0,
         moe_ffn_size: int = 1024,
+        moe_shared_ffn_size: int | None = None,
+        moe_topk: int = 1,
         moe_aux_weight: float = 0.01,
+        moe_iter_router: bool = False,
         # Extensión léxica/copia opcional
         use_copy_lex: bool = False,
         use_dual_bigram: bool = True,
@@ -101,7 +104,10 @@ class LoopV3Config(PretrainedConfig):
         self.use_elastic_seam = use_elastic_seam
         self.moe_experts = moe_experts
         self.moe_ffn_size = moe_ffn_size
+        self.moe_shared_ffn_size = moe_shared_ffn_size
+        self.moe_topk = moe_topk
         self.moe_aux_weight = moe_aux_weight
+        self.moe_iter_router = moe_iter_router
         self.use_copy_lex = use_copy_lex
         self.use_dual_bigram = use_dual_bigram
         self.use_lag2 = use_lag2
@@ -284,37 +290,76 @@ class DenseFFN(nn.Module):
 
 
 class SharedPlusTop1MoEFFN(nn.Module):
-    """1 experto compartido + E expertos enrutados top-1 (estilo Cauce Expertos, 500M tokens)."""
+    """1 experto compartido + E expertos enrutados top-k (Switch aux-loss, router compartido o por iteración)."""
 
-    def __init__(self, width: int, ffn_size: int, n_experts: int = 4, act: str = "swiglu") -> None:
+    def __init__(
+        self,
+        width: int,
+        ffn_size: int,
+        n_experts: int = 4,
+        act: str = "swiglu",
+        iter_router: bool = False,
+        max_loops: int = 4,
+        top_k: int = 1,
+        shared_ffn_size: int | None = None,
+    ) -> None:
         super().__init__()
         self.n_experts = n_experts
-        self.shared = DenseFFN(width, ffn_size, act=act)
+        self.top_k = top_k
+        self.iter_router = iter_router
+        s_ffn = shared_ffn_size if shared_ffn_size is not None else ffn_size
+        self.shared = DenseFFN(width, s_ffn, act=act)
         self.experts = nn.ModuleList(DenseFFN(width, ffn_size, act=act) for _ in range(n_experts))
-        self.router = nn.Linear(width, n_experts, bias=False)
+        if iter_router:
+            self.router = None
+            self.routers = nn.ModuleList(nn.Linear(width, n_experts, bias=False) for _ in range(max_loops))
+        else:
+            self.router = nn.Linear(width, n_experts, bias=False)
+            self.routers = None
 
     @torch.compiler.disable
     def _dispatch(self, flat_h: torch.Tensor, top_idx: torch.Tensor, top_w: torch.Tensor) -> torch.Tensor:
         out = torch.zeros_like(flat_h)
-        for e_idx, expert in enumerate(self.experts):
-            idx = torch.nonzero(top_idx == e_idx, as_tuple=True)[0]
-            if idx.numel() == 0:
-                continue
-            y = expert(flat_h.index_select(0, idx))
-            w = top_w.index_select(0, idx).unsqueeze(-1)
-            out = out.index_add(0, idx, (y.float() * w).to(out.dtype))
+        if top_idx.ndim == 1:
+            for e_idx, expert in enumerate(self.experts):
+                idx = torch.nonzero(top_idx == e_idx, as_tuple=True)[0]
+                if idx.numel() == 0:
+                    continue
+                y = expert(flat_h.index_select(0, idx))
+                w = top_w.index_select(0, idx).unsqueeze(-1)
+                out = out.index_add(0, idx, (y.float() * w).to(out.dtype))
+            return out
+        # Top-k > 1: top_idx, top_w de forma [N, K]
+        for k_i in range(top_idx.shape[1]):
+            idx_k = top_idx[:, k_i]
+            w_k = top_w[:, k_i]
+            for e_idx, expert in enumerate(self.experts):
+                idx = torch.nonzero(idx_k == e_idx, as_tuple=True)[0]
+                if idx.numel() == 0:
+                    continue
+                y = expert(flat_h.index_select(0, idx))
+                w = w_k.index_select(0, idx).unsqueeze(-1)
+                out = out.index_add(0, idx, (y.float() * w).to(out.dtype))
         return out
 
-    def forward(self, h: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    def forward(self, h: torch.Tensor, iter_idx: int = 0):
         b, t, d = h.shape
         shared_out = self.shared(h)
         flat_h = h.reshape(b * t, d)
-        probs = F.softmax(self.router(flat_h).float(), dim=-1)
-        top_w, top_idx = probs.max(dim=-1)
-        # Switch load-balancing auxiliary loss (en fp32)
-        frac = F.one_hot(top_idx, self.n_experts).float().mean(dim=0)
-        aux_loss = self.n_experts * (probs.mean(dim=0) * frac).sum()
+        r = self.routers[min(iter_idx, len(self.routers) - 1)] if self.iter_router else self.router
+        probs = F.softmax(r(flat_h).float(), dim=-1)
+        p_mean = probs.mean(dim=0)
+        if self.top_k == 1:
+            top_w, top_idx = probs.max(dim=-1)
+            frac = F.one_hot(top_idx, self.n_experts).float().mean(dim=0)
+        else:
+            top_w, top_idx = probs.topk(self.top_k, dim=-1)
+            top_w = top_w / top_w.sum(dim=-1, keepdim=True).clamp_min(1e-8)
+            frac = F.one_hot(top_idx, self.n_experts).float().mean(dim=(0, 1))
         routed_out = self._dispatch(flat_h, top_idx, top_w).view(b, t, d)
+        if self.iter_router:
+            return shared_out + routed_out, (p_mean, frac)
+        aux_loss = self.n_experts * (p_mean * frac).sum()
         return shared_out + routed_out, aux_loss
 
 
@@ -368,6 +413,10 @@ class LoopV3Block(nn.Module):
         use_canon_conv: bool = False,
         moe_experts: int = 0,
         moe_ffn_size: int = 1024,
+        moe_shared_ffn_size: int | None = None,
+        moe_topk: int = 1,
+        moe_iter_router: bool = False,
+        max_loops: int = 4,
     ) -> None:
         super().__init__()
         self.heads = heads
@@ -388,7 +437,16 @@ class LoopV3Block(nn.Module):
         self.q_norm = RMSNorm(self.head_dim, eps)
         self.k_norm = RMSNorm(self.head_dim, eps)
         if self.is_moe:
-            self.ffn = SharedPlusTop1MoEFFN(width, moe_ffn_size, n_experts=moe_experts, act=ffn_act)
+            self.ffn = SharedPlusTop1MoEFFN(
+                width,
+                moe_ffn_size,
+                n_experts=moe_experts,
+                act=ffn_act,
+                iter_router=moe_iter_router,
+                max_loops=max_loops,
+                top_k=moe_topk,
+                shared_ffn_size=moe_shared_ffn_size,
+            )
         else:
             self.ffn = DenseFFN(width, mlp, act=ffn_act)
         if use_v_res:
@@ -402,7 +460,8 @@ class LoopV3Block(nn.Module):
         doc_id: torch.Tensor,
         attn_mask: torch.Tensor | None = None,
         v0: torch.Tensor | None = None,
-    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor | None]:
+        iter_idx: int = 0,
+    ):
         b, t, c = x.shape
         h = self.ln1(x)
         if self.canon is not None:
@@ -431,7 +490,7 @@ class LoopV3Block(nn.Module):
         x = x + self.o_proj(a_flat)
         h2 = self.ln2(x)
         if self.is_moe:
-            ffn_out, aux = self.ffn(h2)
+            ffn_out, aux = self.ffn(h2, iter_idx=iter_idx)
             return x + ffn_out, v_raw, aux
         return x + self.ffn(h2), v_raw, None
 
@@ -484,6 +543,10 @@ class LoopV3ForCausalLM(PreTrainedModel):
                 use_canon_conv=config.use_canon_conv,
                 moe_experts=config.moe_experts,
                 moe_ffn_size=config.moe_ffn_size,
+                moe_shared_ffn_size=config.moe_shared_ffn_size,
+                moe_topk=config.moe_topk,
+                moe_iter_router=config.moe_iter_router,
+                max_loops=config.max_loops,
             )
             for _ in range(config.n_core)
         )
@@ -674,20 +737,34 @@ class LoopV3ForCausalLM(PreTrainedModel):
         depth_states: list[torch.Tensor] = [e]
         aux_total = e.new_zeros((), dtype=torch.float32)
         n_moe_calls = 0
+        iter_moe_stats: list[list[tuple[torch.Tensor, torch.Tensor]]] | None = (
+            [[] for _ in range(len(self.core))] if (self.config.moe_experts > 0 and self.config.moe_iter_router) else None
+        )
 
         for k in range(k_use):
             h_prev = h
             if k > 0:
                 h = self.injection(h, e)
-            for block in self.core:
-                h, _, aux = block(h, cos, sin, doc_id, attn_mask=attn_mask, v0=v0)
+            for blk_i, block in enumerate(self.core):
+                h, _, aux = block(h, cos, sin, doc_id, attn_mask=attn_mask, v0=v0, iter_idx=k)
                 if aux is not None:
-                    aux_total = aux_total + aux
-                    n_moe_calls += 1
+                    if iter_moe_stats is not None:
+                        iter_moe_stats[blk_i].append(aux)
+                    else:
+                        aux_total = aux_total + aux
+                        n_moe_calls += 1
             if k > 0 and self.elastic_seam is not None:
                 seam = torch.tanh(self.elastic_seam[min(k - 1, self.elastic_seam.shape[0] - 1)]).to(h.dtype)
                 h = h_prev + seam * (h - h_prev)
             depth_states.append(h)
+
+        if iter_moe_stats is not None:
+            for layer_stats in iter_moe_stats:
+                if layer_stats:
+                    avg_p = torch.stack([s[0] for s in layer_stats], dim=0).mean(dim=0)
+                    avg_f = torch.stack([s[1] for s in layer_stats], dim=0).mean(dim=0)
+                    aux_total = aux_total + self.config.moe_experts * (avg_p * avg_f).sum()
+                    n_moe_calls += 1
 
         if self.coda_attnres is not None:
             # En delayed-elastic, atender sobre [h_1..h_K] garantiza preservación exacta de función con seam==0
@@ -847,11 +924,15 @@ def n_params(model: LoopV3ForCausalLM) -> int:
 def _block_active_params(block: LoopV3Block) -> int:
     if not block.is_moe:
         return sum(p.numel() for p in block.parameters())
-    # Activos por token: atención + normas + canon + router + 1 experto compartido + 1 experto enrutado (top-1)
+    # Activos por token: atención + normas + canon + 1 router + 1 experto compartido + top_k expertos enrutados
     total = sum(p.numel() for p in block.parameters())
     all_routed = sum(p.numel() for p in block.ffn.experts.parameters())
     one_routed = sum(p.numel() for p in block.ffn.experts[0].parameters())
-    return total - all_routed + one_routed
+    top_k = getattr(block.ffn, "top_k", 1)
+    extra_routers = 0
+    if block.ffn.iter_router and block.ffn.routers is not None and len(block.ffn.routers) > 1:
+        extra_routers = (len(block.ffn.routers) - 1) * block.ffn.routers[0].weight.numel()
+    return total - all_routed + top_k * one_routed - extra_routers
 
 
 def n_executed_params(model: LoopV3ForCausalLM, avg_loops: float) -> int:

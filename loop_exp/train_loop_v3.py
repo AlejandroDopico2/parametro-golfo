@@ -240,6 +240,9 @@ def main() -> None:
     ap.add_argument("--unet-skip", action="store_true")
     ap.add_argument("--moe-experts", type=int, default=0)
     ap.add_argument("--moe-ffn", type=int, default=1024)
+    ap.add_argument("--moe-shared-ffn", type=int, default=None)
+    ap.add_argument("--moe-topk", type=int, default=1)
+    ap.add_argument("--iter-router", action="store_true")
     ap.add_argument("--copy-lex", action="store_true")
     ap.add_argument("--suffix3", action="store_true")
     ap.add_argument("--z-loss", type=float, default=1e-4)
@@ -292,6 +295,9 @@ def main() -> None:
         use_elastic_seam=args.delayed_elastic,
         moe_experts=args.moe_experts,
         moe_ffn_size=args.moe_ffn,
+        moe_shared_ffn_size=args.moe_shared_ffn,
+        moe_topk=args.moe_topk,
+        moe_iter_router=args.iter_router,
         use_copy_lex=args.copy_lex,
         use_dual_bigram=True,
         use_lag2=True,
@@ -349,6 +355,7 @@ def main() -> None:
         elif (
             name.startswith(("pointer.", "copy_gate.", "bigram."))
             or name.endswith("router.weight")
+            or ".routers." in name
         ):
             if p.ndim >= 2:
                 head_2d.append(p)
